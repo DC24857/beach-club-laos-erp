@@ -1,0 +1,268 @@
+/* ==========================================================================
+   Beach Club Laos ERP — Estilos base (no Tailwind)
+   Complementa al CDN de Tailwind con: variables, animaciones, scrollbars,
+   estados visuales del mapa de mesas y estilos de impresión de tickets.
+   ========================================================================== */
+
+:root {
+  /* Paleta Coastal Modern / Resort Luxury */
+  --bc-sand-50: #faf7f2;
+  --bc-sand-100: #f4ede1;
+  --bc-sand-200: #e8dbc7;
+  --bc-sand-300: #d9c3a4;
+  --bc-sand-400: #c7a67d;
+  --bc-sand-500: #b78c5e;
+  --bc-sand-600: #a1744b;
+  --bc-sand-700: #855c3f;
+  --bc-sand-800: #6e4b38;
+  --bc-sand-900: #5c4030;
+
+  --bc-ocean-50: #eef8fb;
+  --bc-ocean-100: #d6eef5;
+  --bc-ocean-200: #b0ddeb;
+  --bc-ocean-300: #7cc4dc;
+  --bc-ocean-400: #45a6c8;
+  --bc-ocean-500: #2789b0;
+  --bc-ocean-600: #1d6e95;
+  --bc-ocean-700: #1b5979;
+  --bc-ocean-800: #1c4b66;
+  --bc-ocean-900: #1c4058;
+
+  --bc-gold-400: #d9b26a;
+  --bc-gold-500: #c89b4a;
+  --bc-gold-600: #a87d33;
+
+  /* Estados operativos */
+  --bc-state-disponible: #22a06b;
+  --bc-state-ocupado: #e0474c;
+  --bc-state-reservado: #e2a33c;
+  --bc-state-mantenimiento: #94a3b8;
+
+  --bc-radius: 14px;
+  --bc-shadow: 0 1px 2px rgba(16, 42, 56, .06), 0 8px 24px -12px rgba(16, 42, 56, .28);
+}
+
+* { -webkit-tap-highlight-color: transparent; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  background:
+    radial-gradient(1200px 500px at 12% -10%, rgba(39, 137, 176, .16), transparent 60%),
+    radial-gradient(900px 400px at 100% 0%, rgba(200, 155, 74, .12), transparent 55%),
+    #000;
+  background-attachment: fixed;
+}
+
+/* El software es siempre oscuro: los controles nativos (select, scrollbars)
+   deben seguir la misma paleta. */
+html.dark { color-scheme: dark; }
+
+/* Fondo negro por defecto (el software es siempre oscuro) */
+.dark body {
+  background:
+    radial-gradient(1200px 500px at 10% -10%, rgba(39, 137, 176, .16), transparent 60%),
+    radial-gradient(900px 400px at 100% 0%, rgba(200, 155, 74, .10), transparent 55%),
+    #000;
+  background-attachment: fixed;
+}
+
+/* Variante alternativa: azul noche (botón de fondo) */
+.theme-midnight body,
+.theme-midnight .dark body {
+  background:
+    radial-gradient(1200px 500px at 10% -10%, rgba(39, 137, 176, .20), transparent 60%),
+    radial-gradient(900px 400px at 100% 0%, rgba(200, 155, 74, .10), transparent 55%),
+    #0a1620;
+  background-attachment: fixed;
+}
+
+/* Tipografía display para títulos de marca */
+.font-display { font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif; }
+
+/* ---------- Scrollbars ---------- */
+.scroll-thin { scrollbar-width: thin; scrollbar-color: var(--bc-sand-300) transparent; }
+.dark .scroll-thin { scrollbar-color: #2b2b32 transparent; }
+.scroll-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+.scroll-thin::-webkit-scrollbar-track { background: transparent; }
+.scroll-thin::-webkit-scrollbar-thumb { background: var(--bc-sand-300); border-radius: 99px; }
+.dark .scroll-thin::-webkit-scrollbar-thumb { background: #2b2b32; }
+.theme-midnight .dark .scroll-thin { scrollbar-color: #23455a transparent; }
+.theme-midnight .dark .scroll-thin::-webkit-scrollbar-thumb { background: #23455a; }
+
+/* ---------- Superficies ---------- */
+.surface {
+  background: rgba(255, 255, 255, .82);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(217, 195, 164, .55);
+  box-shadow: var(--bc-shadow);
+}
+.dark .surface {
+  background: rgba(10, 10, 12, .88);
+  border-color: rgba(255, 255, 255, .09);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 8px 24px -12px rgba(0, 0, 0, .9);
+}
+.surface-solid { background: #fff; }
+.dark .surface-solid { background: #0b0b0d; }
+
+/* Variante azul noche */
+.theme-midnight .dark .surface {
+  background: rgba(15, 33, 45, .88);
+  border-color: rgba(124, 196, 220, .16);
+}
+.theme-midnight .dark .surface-solid { background: #0f2129; }
+
+/* ---------- Módulo: Mapa de mesas ---------- */
+.beach-grid {
+  display: grid;
+  gap: .5rem;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+}
+.space-cell {
+  position: relative;
+  border-radius: 12px;
+  border: 1.5px solid transparent;
+  padding: .5rem .4rem;
+  text-align: center;
+  cursor: pointer;
+  transition: transform .15s ease, box-shadow .15s ease, filter .15s ease;
+  user-select: none;
+}
+.space-cell:hover { transform: translateY(-2px); box-shadow: 0 10px 22px -12px rgba(16, 42, 56, .55); }
+.space-cell:active { transform: translateY(0); }
+.space-cell[data-estado="disponible"]   { background: #e7f7ef; border-color: rgba(34, 160, 107, .55); color: #12664a; }
+.space-cell[data-estado="ocupado"]      { background: #fdeaea; border-color: rgba(224, 71, 76, .55); color: #99262b; }
+.space-cell[data-estado="reservado"]    { background: #fdf4e2; border-color: rgba(226, 163, 60, .6); color: #8a5b12; }
+.space-cell[data-estado="mantenimiento"]{ background: #eef1f5; border-color: rgba(148, 163, 184, .6); color: #4b5563; }
+.dark .space-cell[data-estado="disponible"]   { background: rgba(34, 160, 107, .16); color: #7ee2b4; }
+.dark .space-cell[data-estado="ocupado"]      { background: rgba(224, 71, 76, .16); color: #ff9ea1; }
+.dark .space-cell[data-estado="reservado"]    { background: rgba(226, 163, 60, .16); color: #f6cd80; }
+.dark .space-cell[data-estado="mantenimiento"]{ background: rgba(148, 163, 184, .16); color: #c3ccd8; }
+.space-cell .code { font-weight: 700; font-size: .78rem; letter-spacing: .02em; }
+.space-cell .meta { font-size: .62rem; opacity: .78; }
+.space-cell .dot {
+  position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 99px;
+  background: currentColor; opacity: .75;
+}
+
+/* ---------- Módulo: POS ---------- */
+.pos-tile {
+  border-radius: 12px;
+  border: 1px solid var(--bc-sand-200);
+  background: #fff;
+  padding: .6rem .55rem;
+  cursor: pointer;
+  transition: all .14s ease;
+}
+.pos-tile:hover { border-color: var(--bc-ocean-400); box-shadow: 0 8px 18px -12px rgba(27, 89, 121, .6); transform: translateY(-1px); }
+.pos-tile:active { transform: scale(.98); }
+.dark .pos-tile { background: #101014; border-color: #24242b; }
+.theme-midnight .dark .pos-tile { background: #112a36; border-color: #1f4657; }
+
+/* ---------- Gráficas ---------- */
+.chart-box { position: relative; width: 100%; }
+.chart-box canvas { max-width: 100%; }
+
+/* ---------- Inputs ---------- */
+.field {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--bc-sand-200);
+  background: #fff;
+  padding: .55rem .7rem;
+  font-size: .875rem;
+  color: #14313d;
+  transition: border-color .15s, box-shadow .15s;
+}
+.field:focus {
+  outline: none;
+  border-color: var(--bc-ocean-400);
+  box-shadow: 0 0 0 3px rgba(69, 166, 200, .18);
+}
+.dark .field { background: #0f0f12; border-color: #26262c; color: #e6e6ea; }
+.theme-midnight .dark .field { background: #0c1c25; border-color: #1f4657; color: #e2eef3; }
+.field-label { display: block; font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #7a8f99; margin-bottom: .3rem; }
+.dark .field-label { color: #8fb0bf; }
+
+/* ---------- Badges de estado ---------- */
+.state-chip { display: inline-flex; align-items: center; gap: .35rem; padding: .18rem .55rem; border-radius: 99px; font-size: .7rem; font-weight: 700; letter-spacing: .02em; }
+.state-chip::before { content: ""; width: 6px; height: 6px; border-radius: 99px; background: currentColor; }
+.state-chip[data-estado="disponible"]    { background: #e7f7ef; color: #12664a; }
+.state-chip[data-estado="ocupado"]       { background: #fdeaea; color: #99262b; }
+.state-chip[data-estado="reservado"]     { background: #fdf4e2; color: #8a5b12; }
+.state-chip[data-estado="mantenimiento"] { background: #eef1f5; color: #4b5563; }
+.dark .state-chip[data-estado="disponible"]    { background: rgba(34, 160, 107, .2); color: #7ee2b4; }
+.dark .state-chip[data-estado="ocupado"]       { background: rgba(224, 71, 76, .2); color: #ff9ea1; }
+.dark .state-chip[data-estado="reservado"]     { background: rgba(226, 163, 60, .2); color: #f6cd80; }
+.dark .state-chip[data-estado="mantenimiento"] { background: rgba(148, 163, 184, .2); color: #c3ccd8; }
+
+/* ---------- Animaciones ---------- */
+@keyframes bc-fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes bc-scale-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: scale(1); } }
+@keyframes bc-slide-left { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: translateX(0); } }
+.bc-fade-up { animation: bc-fade-up .28s cubic-bezier(.22, 1, .36, 1) both; }
+.bc-scale-in { animation: bc-scale-in .18s ease-out both; }
+.bc-slide-left { animation: bc-slide-left .22s cubic-bezier(.22, 1, .36, 1) both; }
+
+/* Modal: fondo y panel */
+.bc-overlay { position: fixed; inset: 0; background: rgba(8, 22, 31, .55); backdrop-filter: blur(3px); z-index: 60; }
+.bc-panel { max-height: 90vh; display: flex; flex-direction: column; }
+
+/* ---------- Toast ---------- */
+.bc-toast { animation: bc-slide-left .22s ease-out both; }
+
+/* ---------- Impresión de tickets ---------- */
+#print-area { display: none; }
+
+@media print {
+  body * { visibility: hidden !important; }
+  #print-area, #print-area * { visibility: visible !important; }
+  #print-area {
+    display: block !important;
+    position: absolute;
+    inset: 0;
+    width: 80mm;
+    margin: 0 auto;
+    padding: 4mm;
+    font-family: "Courier New", monospace;
+    font-size: 11px;
+    color: #000;
+    background: #fff;
+  }
+  @page { size: 80mm auto; margin: 4mm; }
+  .print-rule { border-top: 1px dashed #000; margin: 6px 0; }
+  .print-row { display: flex; justify-content: space-between; gap: 8px; }
+}
+
+/* ---------- Utilidades ---------- */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+.touch-target { min-height: 44px; }
+.tap-highlight { transition: background-color .15s ease; }
+.tap-highlight:hover { background-color: rgba(39, 137, 176, .08); }
+
+/* ---------- Celulares: áreas seguras y targets táctiles ---------- */
+/* Respeta la muesca y la barra de gestos del iPhone / Android. */
+@supports (padding: env(safe-area-inset-bottom)) {
+  body { padding-bottom: env(safe-area-inset-bottom); }
+  header { padding-left: calc(1rem + env(safe-area-inset-left)); padding-right: calc(1rem + env(safe-area-inset-right)); }
+  #sidebar { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+  main { padding-left: calc(1rem + env(safe-area-inset-left)); padding-right: calc(1rem + env(safe-area-inset-right)); }
+}
+
+/* Los botones no deben esperar el doble toque para responder. */
+button, a, .pos-tile, .space-cell { touch-action: manipulation; }
+
+@media (max-width: 640px) {
+  .pos-tile { padding: .55rem .5rem; }
+  .pos-tile button { min-height: 34px; }
+  .surface { border-radius: 1rem; }
+  /* La comanda del POS ocupa todo el ancho en móvil. */
+  #cmd-items { max-height: 46vh; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+}

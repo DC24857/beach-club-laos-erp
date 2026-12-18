@@ -1,0 +1,8 @@
+# Verificaciones locales (Puppeteer, capturas y node_modules)
+.tmp-verify/
+
+# Archivos de publicación generados
+.publish/
+
+# Metadatos de carpeta del sistema de archivos
+.directory

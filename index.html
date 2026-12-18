@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="es" class="dark scroll-smooth">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Beach Club Laos · ERP</title>
+<meta name="description" content="Sistema de administración integral para Beach Club Laos: POS, mapa de mesas, inventarios, personal, finanzas y CRM.">
+
+<!-- App instalable (PWA): se puede abrir desde cualquier navegador y añadirse
+     a la pantalla de inicio del celular o la computadora. -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0a0a0c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Beach Club Laos">
+<link rel="apple-touch-icon" href="assets/pwa/icon-180.png">
+<link rel="icon" href="assets/pwa/icon.svg" type="image/svg+xml">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌊</text></svg>">
+
+<!-- Tailwind CSS vía CDN -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        colors: {
+          sand: {
+            50:  '#faf7f2', 100: '#f4ede1', 200: '#e8dbc7', 300: '#d9c3a4',
+            400: '#c7a67d', 500: '#b78c5e', 600: '#a1744b', 700: '#855c3f',
+            800: '#6e4b38', 900: '#5c4030'
+          },
+          ocean: {
+            50:  '#eef8fb', 100: '#d6eef5', 200: '#b0ddeb', 300: '#7cc4dc',
+            400: '#45a6c8', 500: '#2789b0', 600: '#1d6e95', 700: '#1b5979',
+            800: '#1c4b66', 900: '#1c4058'
+          },
+          gold: {
+            400: '#d9b26a', 500: '#c89b4a', 600: '#a87d33'
+          }
+        },
+        fontFamily: {
+          sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+          display: ['"Cormorant Garamond"', 'Georgia', 'serif']
+        },
+        boxShadow: {
+          soft: '0 1px 2px rgba(16,42,56,.06), 0 8px 24px -12px rgba(16,42,56,.28)'
+        }
+      }
+    }
+  };
+</script>
+
+<!-- Chart.js vía CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+<!-- jsPDF vía CDN (exportación de reportes PDF) -->
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Cormorant+Garamond:wght@600;700&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="assets/css/app.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌊</text></svg>">
+</head>
+
+<body class="min-h-screen text-slate-800 dark:text-slate-200 antialiased">
+
+<!-- ======================= BARRA LATERAL / SIDEBAR ======================= -->
+<aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-64 -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-out
+              bg-sand-100/95 dark:bg-[#08080a]/95 backdrop-blur-md border-r border-sand-300/60 dark:border-slate-800 flex flex-col">
+
+  <!-- Marca -->
+  <div class="h-16 flex items-center gap-3 px-5 border-b border-sand-300/60 dark:border-slate-800 shrink-0">
+    <div id="brand-logo" class="w-9 h-9 rounded-xl bg-gradient-to-br from-ocean-500 to-ocean-700 grid place-items-center text-white shadow-soft shrink-0 overflow-hidden">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15c1.5 1.5 3 1.5 4.5 0s3-1.5 4.5 0 3 1.5 4.5 0 3-1.5 4.5 0M2.25 9c1.5 1.5 3 1.5 4.5 0s3-1.5 4.5 0 3 1.5 4.5 0 3-1.5 4.5 0M12 21.75V6.75M12 6.75L9 3.75m3 3l3-3"/>
+      </svg>
+    </div>
+    <div class="min-w-0">
+      <p id="brand-name" class="font-display text-lg font-bold leading-none text-slate-800 dark:text-slate-100">Beach Club Laos</p>
+      <p id="brand-lema" class="text-[10px] uppercase tracking-[0.18em] text-ocean-600 dark:text-ocean-300 font-semibold mt-0.5">Resort & Beach Club</p>
+    </div>
+    <button id="sidebar-close" class="ml-auto lg:hidden text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 p-1">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+    </button>
+  </div>
+
+  <!-- Navegación -->
+  <nav class="flex-1 overflow-y-auto scroll-thin py-4 px-3 space-y-1">
+    <p class="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Operación</p>
+    <a href="#/dashboard" data-nav="dashboard" class="nav-link group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+      <span class="nav-ico"></span> Dashboard
+    </a>
+    <a href="#/playa" data-nav="playa" class="nav-link group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+      <span class="nav-ico"></span> Mapa de Mesas
+    </a>
+    <a href="#/pos" data-nav="pos" class="nav-link group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+      <span class="nav-ico"></span> Punto de Venta
+    </a>
+
+    <p class="px-3 pt-5 pb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Gestión</p>
+    <a href="#/inventario" data-nav="inventario" class="nav-link group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+      <span class="nav-ico"></span> Inventario
+    </a>
+    <a href="#/personal" data-nav="personal" class="nav-link group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+      <span class="nav-ico"></span> Personal y Turnos
+    </a>
+    <a href="#/finanzas" data-nav="finanzas" class="nav-link group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+      <span class="nav-ico"></span> Caja y Finanzas
+    </a>
+    <a href="#/crm" data-nav="crm" class="nav-link group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+      <span class="nav-ico"></span> CRM y Clientes VIP
+    </a>
+
+    <p class="px-3 pt-5 pb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Sistema</p>
+    <a href="#/configuracion" data-nav="configuracion" class="nav-link group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+      <span class="nav-ico"></span> Configuración y PDF
+    </a>
+  </nav>
+
+  <!-- Estado de caja -->
+  <div class="p-3 border-t border-sand-300/60 dark:border-slate-800 shrink-0">
+    <div id="caja-status" class="rounded-xl px-3 py-2.5 bg-white/70 dark:bg-slate-800/60 border border-sand-300/50 dark:border-slate-700 text-xs">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600 shrink-0" id="caja-dot"></span>
+        <span class="font-semibold text-slate-700 dark:text-slate-200" id="caja-text">Cargando…</span>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- Overlay móvil -->
+<div id="sidebar-overlay" class="fixed inset-0 z-30 bg-slate-900/50 backdrop-blur-sm lg:hidden hidden"></div>
+
+<!-- ============================== CONTENEDOR ============================== -->
+<div class="lg:pl-64 flex flex-col min-h-screen">
+
+  <!-- Barra superior -->
+  <header class="sticky top-0 z-20 h-16 bg-sand-50/85 dark:bg-[#0a0a0c]/85 backdrop-blur-md border-b border-sand-300/50 dark:border-slate-800 flex items-center gap-3 px-4 sm:px-6 shrink-0">
+    <button id="sidebar-open" class="lg:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-sand-200/60 dark:hover:bg-slate-800 transition">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/></svg>
+    </button>
+
+    <div class="min-w-0 flex-1">
+      <h1 id="page-title" class="font-display text-xl sm:text-2xl font-bold text-slate-800 dark:text-slate-100 leading-tight truncate">Dashboard</h1>
+      <p id="page-subtitle" class="text-xs text-slate-500 dark:text-slate-400 truncate hidden sm:block">Resumen operativo del día</p>
+    </div>
+
+    <!-- Reloj / fecha -->
+    <div class="hidden md:flex flex-col items-end mr-1">
+      <span id="clock" class="text-sm font-semibold tabular-nums text-slate-700 dark:text-slate-200">--:--</span>
+      <span id="today-label" class="text-[11px] text-slate-400">—</span>
+    </div>
+
+    <button id="theme-toggle" class="p-2.5 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-sand-200/70 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-slate-100 transition" title="Cambiar el fondo (negro / azul noche)" aria-label="Cambiar el fondo">
+      <svg id="icon-contrast" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/>
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3a9 9 0 010 18z" fill="currentColor" stroke="none"/>
+      </svg>
+    </button>
+  </header>
+
+  <!-- Vista principal -->
+  <main id="view" class="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto"></main>
+
+  <footer class="px-6 py-4 text-center text-[11px] text-slate-400 border-t border-sand-300/40 dark:border-slate-800/60">
+    Beach Club Laos ERP · <span id="footer-brand">Beach Club Laos</span> · <span id="backend-info">almacenamiento local</span>
+  </footer>
+</div>
+
+<!-- Hosts globales -->
+<div id="toast-host" class="fixed bottom-5 right-5 z-[80] flex flex-col gap-2 items-end pointer-events-none"></div>
+<div id="print-area"></div>
+
+<!-- =========================== SCRIPTS =========================== -->
+<script src="assets/js/core/db.js"></script>
+<script src="assets/js/core/seed.js"></script>
+<script src="assets/js/core/api.js"></script>
+<script src="assets/js/core/ui.js"></script>
+<script src="assets/js/core/reportes.js"></script>
+<script src="assets/js/modules/dashboard.js"></script>
+<script src="assets/js/modules/playa.js"></script>
+<script src="assets/js/modules/pos.js"></script>
+<script src="assets/js/modules/inventario.js"></script>
+<script src="assets/js/modules/personal.js"></script>
+<script src="assets/js/modules/finanzas.js"></script>
+<script src="assets/js/modules/crm.js"></script>
+<script src="assets/js/modules/configuracion.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
