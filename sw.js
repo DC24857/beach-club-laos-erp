@@ -7,7 +7,7 @@
      en modo "stale-while-revalidate": se sirve la copia guardada y se
      actualiza en segundo plano para la próxima apertura.
    ========================================================================== */
-var CACHE = 'bc-erp-v2';
+var CACHE = 'bc-erp-v3';
 var CDN_CACHE = 'bc-erp-cdn-v1';
 
 var CORE = [

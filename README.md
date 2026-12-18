@@ -81,10 +81,29 @@ en el equipo y sube los cambios al volver la señal).
 **Puesta en marcha (una sola vez, unos 10 minutos):**
 
 1. Entra a <https://supabase.com> y crea un proyecto gratis.
-2. Abre el **SQL Editor**, pega el contenido de `supabase/schema.sql` y dale
-   *Run*. Eso crea las tablas y las reglas de seguridad.
+2. Abre el **SQL Editor**, pega el contenido del archivo que corresponda y
+   dale *Run*. Eso crea las tablas y las reglas de seguridad:
+
+   | Archivo | Modo | Cuándo usarlo |
+   |---|---|---|
+   | `supabase/schema.sql` | Con usuarios | **Recomendado.** Cada quien entra con su correo. |
+   | `supabase/schema-anon.sql` | Kiosco | Tablet fija en la barra, sin contraseña. |
+
+   También funciona en **DBeaver**: conéctate con la *connection string* de
+   *Project Settings → Database* (puerto **5432**, no el 6543 del pooler) y
+   ejecuta el script desde el editor SQL de DBeaver.
+
 3. En **Project Settings → API** copia el *Project URL* y la *anon key*.
-4. Abre `assets/js/core/config.js` y pega los dos valores:
+4. En la app ve a **Configuración → Nube y datos compartidos**, pega el
+   *Project URL* y la *Clave anon*, elige el modo y dale **Guardar y conectar**.
+
+   Los datos se guardan **sólo en ese equipo** (no se suben a Internet ni se
+   escriben en el repositorio), así que no hace falta tocar el código ni
+   hacer `git push`. Repite el paso 4 en cada celular o computadora que vaya
+   a usar el club.
+
+   Si prefieres dejarlo fijo en el código, también funciona editando
+   `assets/js/core/config.js`:
 
    ```js
    nube: {
@@ -95,21 +114,20 @@ en el equipo y sube los cambios al volver la señal).
    }
    ```
 
-5. Sube el cambio a GitHub (`git push`) para que la app publicada use la nube.
-
 **Los dos modos de acceso:**
 
-- `modo: 'auth'` (recomendado): cada persona entra con su correo y contraseña.
+- **Con usuarios** (recomendado): cada persona entra con su correo y contraseña.
   El **primer usuario** que se registra queda como *administrador*; los demás
   como *meseros* (no ven *Caja y Finanzas* ni *Configuración*). El correo se
   crea desde la propia app, en la pantalla de acceso, con *Crear una cuenta
   nueva*.
-- `modo: 'anon'`: la app entra directo, sin contraseña (útil para una tablet
+- **Kiosco**: la app entra directo, sin contraseña (útil para una tablet
   fija en la barra). Cualquiera que tenga el link puede leer y escribir.
 
 **En Configuración → *Nube y datos compartidos*** puedes ver el estado de la
-conexión, sincronizar a mano, subir los datos de ese equipo a la nube,
-traer los datos de la nube, cerrar sesión y descargar un respaldo en JSON.
+conexión, conectar o desconectar la nube, sincronizar a mano, subir los datos
+de ese equipo a la nube, traer los datos de la nube, cerrar sesión y
+descargar un respaldo en JSON.
 
 La cola sin conexión y los roles se prueban automáticamente con
 `.tmp-verify/verify-nube.js` (levanta un Supabase simulado y comprueba que un
@@ -134,7 +152,8 @@ Beach Club Laos/
 ├── README.md
 ├── build.py                       # Genera la copia de un solo archivo (standalone/)
 ├── supabase/
-│   └── schema.sql                 # Tablas y seguridad de la base en la nube
+│   ├── schema.sql                 # Tablas y seguridad · modo con usuarios
+│   └── schema-anon.sql            # Tablas y seguridad · modo kiosco
 ├── standalone/
 │   └── index.html                 # La app completa en un solo archivo
 └── assets/

@@ -20,12 +20,59 @@ window.BC = window.BC || {};
   var CFG = (BC.CONFIG && BC.CONFIG.nube) || {};
   var COLA_KEY = 'bc_nube_cola';
   var SESION_KEY = 'bc_nube_sesion';
+  var CFG_KEY = 'bc_nube_cfg';
+
+  /* ------------------------------ Configuración --------------------------- */
+  /* La nube se puede configurar de dos maneras:
+       1. En assets/js/core/config.js (archivo del proyecto).
+       2. Desde la propia app, en Configuración · Nube y datos compartidos.
+          Lo que se escribe ahí se guarda en este dispositivo y tiene
+          prioridad sobre el archivo, para que no haya que editar código
+          ni subir nada a Internet. */
+  function configGuardada() {
+    try {
+      var v = localStorage.getItem(CFG_KEY);
+      return v ? JSON.parse(v) : {};
+    } catch (e) { return {}; }
+  }
+
+  function configEfectiva() {
+    var local = configGuardada();
+    var url = String(local.url || CFG.url || '').trim().replace(/\/+$/, '');
+    var anonKey = String(local.anonKey || CFG.anonKey || '').trim();
+    var activo = local.activo !== undefined ? !!local.activo : !!CFG.activo;
+    var modo = local.modo || CFG.modo || 'anon';
+    return {
+      activo: !!(activo && url && anonKey),
+      url: url,
+      anonKey: anonKey,
+      modo: modo === 'auth' ? 'auth' : 'anon'
+    };
+  }
+
+  /* Guarda la configuración en este dispositivo. Con {borrar: true} la quita. */
+  function configurar(datos) {
+    datos = datos || {};
+    if (datos.borrar) {
+      try { localStorage.removeItem(CFG_KEY); } catch (e) {}
+      return configEfectiva();
+    }
+    var actual = configGuardada();
+    if (datos.url !== undefined) actual.url = String(datos.url || '').trim().replace(/\/+$/, '');
+    if (datos.anonKey !== undefined) actual.anonKey = String(datos.anonKey || '').trim();
+    if (datos.modo !== undefined) actual.modo = datos.modo === 'auth' ? 'auth' : 'anon';
+    actual.activo = !!(actual.url && actual.anonKey);
+    try { localStorage.setItem(CFG_KEY, JSON.stringify(actual)); } catch (e) {}
+    return configEfectiva();
+  }
+
+  var CFG_ACTUAL = configEfectiva();
 
   var estado = {
-    activo: !!(CFG.activo && CFG.url && CFG.anonKey),
-    modo: CFG.modo === 'auth' ? 'auth' : 'anon',
-    url: String(CFG.url || '').replace(/\/+$/, ''),
-    anonKey: CFG.anonKey || '',
+    activo: CFG_ACTUAL.activo,
+    modo: CFG_ACTUAL.modo,
+    url: CFG_ACTUAL.url,
+    anonKey: CFG_ACTUAL.anonKey,
     conectado: false,
     sesion: null,
     ultimoError: null,
@@ -433,6 +480,9 @@ window.BC = window.BC || {};
     activo: function () { return estado.activo; },
     modo: function () { return estado.modo; },
     conectado: function () { return estado.conectado; },
+    /* Configuración vigente (incluye lo guardado desde la app). */
+    config: function () { return configEfectiva(); },
+    configurar: configurar,
     todos: todosRemoto,
     obtener: obtenerRemoto,
     guardar: function (c, obj) {

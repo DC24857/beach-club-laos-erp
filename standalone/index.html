@@ -450,18 +450,23 @@ button, a, .pos-tile, .space-cell { touch-action: manipulation; }
 
    PASOS (una sola vez, desde la computadora):
      1. Entra a https://supabase.com y crea un proyecto gratis.
-     2. Abre el "SQL Editor" y ejecuta el contenido de `supabase/schema.sql`.
+     2. Abre el "SQL Editor" y ejecuta el contenido de `supabase/schema.sql`
+        (con usuarios) o de `supabase/schema-anon.sql` (kiosco).
      3. Ve a "Project Settings → API" y copia:
           - Project URL          →  url
           - anon / public key    →  anonKey
      4. Pega los dos valores aquí abajo y pon `activo: true`.
-     5. Sube el cambio a GitHub (git push) para que la app publicada use la nube.
+
+   O, más fácil: deja este archivo como está y pega los dos valores desde la
+   propia app, en *Configuración → Nube y datos compartidos*. Lo que se
+   escriba ahí se guarda en ese equipo y tiene prioridad sobre este archivo,
+   así que no hay que subir nada a Internet.
 
    `modo`:
-     - 'anon'  → la app entra directo, sin usuario ni contraseña (modo kiosco).
-                 Cualquiera que tenga el link puede leer y escribir los datos.
      - 'auth'  → cada dispositivo inicia sesión con correo y contraseña.
                  El primer usuario que se registra queda como administrador.
+     - 'anon'  → la app entra directo, sin usuario ni contraseña (modo kiosco).
+                 Cualquiera que tenga el link puede leer y escribir los datos.
 
    Si `activo` es false, la app funciona exactamente como antes: los datos
    se guardan sólo en el dispositivo (IndexedDB) y nada sale de tu equipo.
@@ -473,7 +478,7 @@ BC.CONFIG = {
     activo: false,
     url: '',        // Ejemplo: https://abcdefghijklm.supabase.co
     anonKey: '',    // Clave pública "anon" del proyecto
-    modo: 'anon'    // 'anon' (sin login) | 'auth' (correo y contraseña)
+    modo: 'auth'    // 'auth' (correo y contraseña) | 'anon' (sin login)
   }
 };
 
@@ -502,12 +507,59 @@ window.BC = window.BC || {};
   var CFG = (BC.CONFIG && BC.CONFIG.nube) || {};
   var COLA_KEY = 'bc_nube_cola';
   var SESION_KEY = 'bc_nube_sesion';
+  var CFG_KEY = 'bc_nube_cfg';
+
+  /* ------------------------------ Configuración --------------------------- */
+  /* La nube se puede configurar de dos maneras:
+       1. En assets/js/core/config.js (archivo del proyecto).
+       2. Desde la propia app, en Configuración · Nube y datos compartidos.
+          Lo que se escribe ahí se guarda en este dispositivo y tiene
+          prioridad sobre el archivo, para que no haya que editar código
+          ni subir nada a Internet. */
+  function configGuardada() {
+    try {
+      var v = localStorage.getItem(CFG_KEY);
+      return v ? JSON.parse(v) : {};
+    } catch (e) { return {}; }
+  }
+
+  function configEfectiva() {
+    var local = configGuardada();
+    var url = String(local.url || CFG.url || '').trim().replace(/\/+$/, '');
+    var anonKey = String(local.anonKey || CFG.anonKey || '').trim();
+    var activo = local.activo !== undefined ? !!local.activo : !!CFG.activo;
+    var modo = local.modo || CFG.modo || 'anon';
+    return {
+      activo: !!(activo && url && anonKey),
+      url: url,
+      anonKey: anonKey,
+      modo: modo === 'auth' ? 'auth' : 'anon'
+    };
+  }
+
+  /* Guarda la configuración en este dispositivo. Con {borrar: true} la quita. */
+  function configurar(datos) {
+    datos = datos || {};
+    if (datos.borrar) {
+      try { localStorage.removeItem(CFG_KEY); } catch (e) {}
+      return configEfectiva();
+    }
+    var actual = configGuardada();
+    if (datos.url !== undefined) actual.url = String(datos.url || '').trim().replace(/\/+$/, '');
+    if (datos.anonKey !== undefined) actual.anonKey = String(datos.anonKey || '').trim();
+    if (datos.modo !== undefined) actual.modo = datos.modo === 'auth' ? 'auth' : 'anon';
+    actual.activo = !!(actual.url && actual.anonKey);
+    try { localStorage.setItem(CFG_KEY, JSON.stringify(actual)); } catch (e) {}
+    return configEfectiva();
+  }
+
+  var CFG_ACTUAL = configEfectiva();
 
   var estado = {
-    activo: !!(CFG.activo && CFG.url && CFG.anonKey),
-    modo: CFG.modo === 'auth' ? 'auth' : 'anon',
-    url: String(CFG.url || '').replace(/\/+$/, ''),
-    anonKey: CFG.anonKey || '',
+    activo: CFG_ACTUAL.activo,
+    modo: CFG_ACTUAL.modo,
+    url: CFG_ACTUAL.url,
+    anonKey: CFG_ACTUAL.anonKey,
     conectado: false,
     sesion: null,
     ultimoError: null,
@@ -915,6 +967,9 @@ window.BC = window.BC || {};
     activo: function () { return estado.activo; },
     modo: function () { return estado.modo; },
     conectado: function () { return estado.conectado; },
+    /* Configuración vigente (incluye lo guardado desde la app). */
+    config: function () { return configEfectiva(); },
+    configurar: configurar,
     todos: todosRemoto,
     obtener: obtenerRemoto,
     guardar: function (c, obj) {
@@ -6561,6 +6616,34 @@ BC.Modules = BC.Modules || {};
         '</div>' +
         '<p id="cfg-nube-desc" class="text-xs text-slate-500 dark:text-slate-400 mb-4">—</p>' +
         '<div id="cfg-nube-info" class="text-[11px] text-slate-500 dark:text-slate-400 mb-4 hidden"></div>' +
+        /* Formulario para conectar la nube sin editar código */
+        '<div id="cfg-nube-form" class="hidden rounded-xl border border-sand-200 dark:border-slate-700 p-4 mb-4 bg-sand-50 dark:bg-slate-800/40">' +
+          '<p class="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-3">Conectar con Supabase</p>' +
+          '<div class="space-y-3">' +
+            '<div>' +
+              '<label class="field-label" for="cfg-nube-url">Project URL</label>' +
+              '<input id="cfg-nube-url" type="url" class="field" placeholder="https://tuecho.supabase.co" autocomplete="off">' +
+            '</div>' +
+            '<div>' +
+              '<label class="field-label" for="cfg-nube-key">Clave anon / publishable</label>' +
+              '<input id="cfg-nube-key" type="password" class="field" placeholder="eyJhbGciOi…" autocomplete="off">' +
+            '</div>' +
+            '<div>' +
+              '<label class="field-label" for="cfg-nube-modo">Modo de acceso</label>' +
+              '<select id="cfg-nube-modo" class="field">' +
+                '<option value="auth">Con usuarios (correo y contraseña) — recomendado</option>' +
+                '<option value="anon">Kiosco (sin contraseña)</option>' +
+              '</select>' +
+            '</div>' +
+            '<div class="flex flex-wrap gap-2">' +
+              '<button id="cfg-nube-guardar" class="px-4 py-2 rounded-xl bg-ocean-600 hover:bg-ocean-700 text-white text-sm font-bold transition">Guardar y conectar</button>' +
+              '<button id="cfg-nube-desconectar" class="px-4 py-2 rounded-xl border border-sand-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 text-sm font-semibold hover:bg-sand-100 dark:hover:bg-slate-800 transition hidden">Desconectar de la nube</button>' +
+            '</div>' +
+            '<p class="text-[11px] text-slate-500 dark:text-slate-400">' +
+              'Los datos se guardan sólo en este equipo. Si los pegas en todos los dispositivos, cada uno se conecta al mismo proyecto y todos ven lo mismo.' +
+            '</p>' +
+          '</div>' +
+        '</div>' +
         '<div class="flex flex-wrap gap-2">' +
           '<button id="cfg-nube-sync" class="px-4 py-2 rounded-xl bg-ocean-600 hover:bg-ocean-700 text-white text-sm font-bold transition">Sincronizar ahora</button>' +
           '<button id="cfg-nube-subir" class="px-4 py-2 rounded-xl border border-sand-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 text-sm font-semibold hover:bg-sand-100 dark:hover:bg-slate-800 transition">Subir los datos de este equipo</button>' +
@@ -6828,17 +6911,33 @@ BC.Modules = BC.Modules || {};
       var btnSync = document.getElementById('cfg-nube-sync');
       var btnSubir = document.getElementById('cfg-nube-subir');
       var btnBajar = document.getElementById('cfg-nube-bajar');
+      var form = document.getElementById('cfg-nube-form');
+      var btnGuardar = document.getElementById('cfg-nube-guardar');
+      var btnDesconectar = document.getElementById('cfg-nube-desconectar');
       var activo = BC.NUBE && BC.NUBE.estado && BC.NUBE.estado.activo;
+
+      /* El formulario se muestra siempre: si ya hay nube, permite corregir
+         los datos o cambiar de modo; si no, permite conectarla. */
+      var cfg = BC.NUBE && BC.NUBE.config ? BC.NUBE.config() : { url: '', modo: 'anon' };
+      var inUrl = document.getElementById('cfg-nube-url');
+      var inKey = document.getElementById('cfg-nube-key');
+      var inModo = document.getElementById('cfg-nube-modo');
+      if (inUrl) inUrl.value = cfg.url || '';
+      if (inKey) inKey.value = cfg.anonKey || '';
+      if (inModo) inModo.value = cfg.modo || 'anon';
+      if (form) form.classList.remove('hidden');
+      if (btnGuardar) btnGuardar.textContent = activo ? 'Guardar cambios' : 'Guardar y conectar';
+      if (btnDesconectar) btnDesconectar.classList.toggle('hidden', !activo);
 
       if (!activo) {
         badge.textContent = 'Sin configurar';
         badge.className = 'text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full ' +
           'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
         desc.innerHTML = 'Hoy cada equipo guarda sus propios datos (en el navegador de ese celular o computadora). ' +
-          'Para que todos vean lo mismo hay que conectar una nube <strong>Supabase</strong>: abre ' +
-          '<code class="text-[11px] px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800">assets/js/core/config.js</code>, ' +
-          'pega tu Project URL y tu clave pública, y pon <code class="text-[11px] px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800">activo: true</code>. ' +
-          'Las instrucciones paso a paso están en el archivo <strong>supabase/schema.sql</strong>.';
+          'Para que todos vean lo mismo hay que conectar una nube <strong>Supabase</strong>: pega aquí tu ' +
+          '<strong>Project URL</strong> y tu <strong>clave anon</strong> (se guardan sólo en este equipo, no se suben a Internet). ' +
+          'Las tablas y las reglas de seguridad se crean una sola vez con el archivo <strong>supabase/schema.sql</strong> ' +
+          '(en el <em>SQL Editor</em> de Supabase o en DBeaver).';
         [btnSync, btnSubir, btnBajar].forEach(function (b) { if (b) b.classList.add('hidden'); });
         if (info) info.classList.add('hidden');
         return;
@@ -6859,12 +6958,41 @@ BC.Modules = BC.Modules || {};
         info.classList.remove('hidden');
         info.innerHTML =
           (p ? '<p><strong>Sesión:</strong> ' + UI.escapeHtml(p.email || '') + ' · ' + UI.escapeHtml(p.rol || '') + '</p>' : '') +
+          '<p><strong>Proyecto:</strong> ' + UI.escapeHtml(cfg.url || '') + '</p>' +
           '<p><strong>Última sincronización:</strong> ' +
             (BC.NUBE.estado.ultimaSync ? UI.fechaHora(BC.NUBE.estado.ultimaSync) : '—') + '</p>' +
           '<p><strong>Cambios pendientes de subir:</strong> ' + BC.NUBE.pendientes() + '</p>';
       }
       if (btnSalir) btnSalir.classList.toggle('hidden', BC.NUBE.estado.modo !== 'auth');
     }
+
+    /* Guardar la conexión con la nube (desde la propia app) */
+    document.getElementById('cfg-nube-guardar').onclick = function () {
+      var url = (document.getElementById('cfg-nube-url').value || '').trim();
+      var key = (document.getElementById('cfg-nube-key').value || '').trim();
+      var modo = document.getElementById('cfg-nube-modo').value;
+      if (!url || !key) {
+        mensajeNube('Falta el Project URL o la clave anon.');
+        return;
+      }
+      if (!/^https?:\/\/.+\.supabase\.(co|in)$/i.test(url) && !/^https?:\/\//i.test(url)) {
+        mensajeNube('El Project URL no parece válido.');
+        return;
+      }
+      BC.NUBE.configurar({ url: url, anonKey: key, modo: modo });
+      UI.toast('Conexión guardada. Recargando…', 'success');
+      setTimeout(function () { location.reload(); }, 700);
+    };
+
+    document.getElementById('cfg-nube-desconectar').onclick = function () {
+      UI.confirmar('¿Desconectar la nube de este equipo? Los datos que ya están en la nube no se borran; este equipo volverá a guardar los suyos aquí.', {
+        okText: 'Sí, desconectar'
+      }).then(function (ok) {
+        if (!ok) return;
+        BC.NUBE.configurar({ borrar: true });
+        location.reload();
+      });
+    };
 
     function mensajeNube(texto) {
       var m = document.getElementById('cfg-nube-msj');

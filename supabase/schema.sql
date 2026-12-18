@@ -1,19 +1,30 @@
 -- ==========================================================================
 -- Beach Club Laos ERP · Base de datos en la nube (Supabase)
+--                MODO CON USUARIOS (recomendado)
 -- ==========================================================================
 -- Qué hace este archivo:
 --   Crea la tabla donde viven los datos del ERP (bc_rows) y la tabla de
 --   usuarios con su rol (bc_perfiles), y activa las reglas de seguridad.
 --
+-- Ejecuta UNO de los dos archivos, no los dos:
+--   · schema.sql       → MODO CON USUARIOS (este). Cada persona entra con su
+--                         correo y contraseña. El primero queda como
+--                         administrador y los demás como meseros.
+--   · schema-anon.sql  → MODO KIOSCO. La app entra directo, sin contraseña.
+--                         Úsalo sólo si hay una tablet fija en la barra.
+--
 -- Cómo usarlo (una sola vez, unos 10 minutos):
 --   1. Entra a https://supabase.com y crea un proyecto gratis.
 --   2. Abre el menú de la izquierda → "SQL Editor" → "New query".
 --   3. Copia TODO este archivo y dale "Run".
+--      (También funciona en DBeaver: conéctate por la connection string de
+--       Project Settings → Database, con el puerto 5432, y ejecuta el script.)
 --   4. Ve a "Project Settings → API" y copia:
---        - Project URL        → la "url" de assets/js/core/config.js
---        - anon / public key  → la "anonKey" de assets/js/core/config.js
---   5. En assets/js/core/config.js pon: activo: true, y pega los dos valores.
---   6. Sube el cambio a GitHub (git push) para que la app publicada use la nube.
+--        - Project URL        → el "Project URL" de la app
+--        - anon / public key  → la "Clave anon" de la app
+--   5. En la app: Configuración → Nube y datos compartidos → pega los dos
+--      valores, deja el modo "Con usuarios" y dale "Guardar y conectar".
+--      (Los datos quedan guardados en ese equipo; no hay que subir nada.)
 --
 -- Si en el paso 4 no aparece la "anon key", usa la "publishable key".
 -- ==========================================================================
@@ -82,33 +93,14 @@ create policy "bc_perfiles_select" on public.bc_perfiles for select to authentic
 create policy "bc_perfiles_insert" on public.bc_perfiles for insert to authenticated with check (true);
 create policy "bc_perfiles_update" on public.bc_perfiles for update to authenticated using (true) with check (true);
 
--- Con esto, en assets/js/core/config.js usa:  modo: 'auth'
+-- Con esto, en la app elige el modo "Con usuarios (correo y contraseña)".
 
 -- ---------------------------------------------------------------------------
--- MODO B · Kiosco (sin usuarios).
--- Úsalo sólo si en el club hay una tablet fija y prefieres que entre directo
--- sin contraseña. Cualquiera que tenga el link podrá leer y escribir.
--- Comenta las políticas del MODO A y descomenta estas:
+-- ¿Prefieres el modo kiosco (sin usuarios)?
+--   No comentes estas líneas: ejecuta el archivo `supabase/schema-anon.sql`
+--   en su lugar (sobre un proyecto nuevo o después de quitar estas políticas).
+--   Trae las mismas tablas con las políticas para el rol `anon`.
 -- ---------------------------------------------------------------------------
--- drop policy if exists "bc_rows_select" on public.bc_rows;
--- drop policy if exists "bc_rows_insert" on public.bc_rows;
--- drop policy if exists "bc_rows_update" on public.bc_rows;
--- drop policy if exists "bc_rows_delete" on public.bc_rows;
---
--- create policy "bc_rows_select" on public.bc_rows for select to anon using (true);
--- create policy "bc_rows_insert" on public.bc_rows for insert to anon with check (true);
--- create policy "bc_rows_update" on public.bc_rows for update to anon using (true) with check (true);
--- create policy "bc_rows_delete" on public.bc_rows for delete to anon using (true);
---
--- drop policy if exists "bc_perfiles_select" on public.bc_perfiles;
--- drop policy if exists "bc_perfiles_insert" on public.bc_perfiles;
--- drop policy if exists "bc_perfiles_update" on public.bc_perfiles;
---
--- create policy "bc_perfiles_select" on public.bc_perfiles for select to anon using (true);
--- create policy "bc_perfiles_insert" on public.bc_perfiles for insert to anon with check (true);
--- create policy "bc_perfiles_update" on public.bc_perfiles for update to anon using (true) with check (true);
-
--- Con esto, en assets/js/core/config.js usa:  modo: 'anon'
 
 
 -- ---------------------------------------------------------------------------
