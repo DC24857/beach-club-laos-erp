@@ -50,18 +50,61 @@ y puede añadirse a la pantalla de inicio como si fuera una app nativa.
 - **Atajos directos**: desde el menú de la app instalada puedes ir directo al
   *Punto de Venta* o al *Mapa de Mesas*.
 
-Los datos siguen guardándose **en el equipo donde se usan** (IndexedDB o
+Por omisión los datos se guardan **en el equipo donde se usan** (IndexedDB o
 LocalStorage): cada celular y cada computadora tiene su propia base de datos.
-Para compartir la misma información entre dispositivos habría que conectar
-`api.js` a un servidor o a una base de datos en la nube (ver *Migración a una
-base de datos real*).
+Para que **todos los dispositivos vean lo mismo** hay que conectar una nube
+Supabase — ver *Opción D · Datos compartidos entre dispositivos*.
+
+### Opción D · Datos compartidos entre dispositivos (nube Supabase)
+
+Con la nube activada, la tablet de la barra, el celular del gerente y la
+computadora de caja muestran **la misma información**: comandas, mesas,
+inventario, clientes y caja. La app sigue funcionando sin internet (guarda
+en el equipo y sube los cambios al volver la señal).
+
+**Puesta en marcha (una sola vez, unos 10 minutos):**
+
+1. Entra a <https://supabase.com> y crea un proyecto gratis.
+2. Abre el **SQL Editor**, pega el contenido de `supabase/schema.sql` y dale
+   *Run*. Eso crea las tablas y las reglas de seguridad.
+3. En **Project Settings → API** copia el *Project URL* y la *anon key*.
+4. Abre `assets/js/core/config.js` y pega los dos valores:
+
+   ```js
+   nube: {
+     activo: true,
+     url: 'https://tuecho.supabase.co',
+     anonKey: 'eyJhbGciOi...',
+     modo: 'auth'          // 'auth' = con usuarios · 'anon' = kiosco sin contraseña
+   }
+   ```
+
+5. Sube el cambio a GitHub (`git push`) para que la app publicada use la nube.
+
+**Los dos modos de acceso:**
+
+- `modo: 'auth'` (recomendado): cada persona entra con su correo y contraseña.
+  El **primer usuario** que se registra queda como *administrador*; los demás
+  como *meseros* (no ven *Caja y Finanzas* ni *Configuración*). El correo se
+  crea desde la propia app, en la pantalla de acceso, con *Crear una cuenta
+  nueva*.
+- `modo: 'anon'`: la app entra directo, sin contraseña (útil para una tablet
+  fija en la barra). Cualquiera que tenga el link puede leer y escribir.
+
+**En Configuración → *Nube y datos compartidos*** puedes ver el estado de la
+conexión, sincronizar a mano, subir los datos de ese equipo a la nube,
+traer los datos de la nube, cerrar sesión y descargar un respaldo en JSON.
+
+La cola sin conexión y los roles se prueban automáticamente con
+`.tmp-verify/verify-nube.js` (levanta un Supabase simulado y comprueba que un
+segundo dispositivo ve lo que capturó el primero).
 
 ### Requisitos
 
 - Un navegador moderno (Chrome, Edge, Firefox o Safari actual).
 - Conexión a internet **sólo la primera vez**, para cargar Tailwind CSS,
   Chart.js y jsPDF desde el CDN. Después el navegador los cachea.
-- Todo lo demás corre en tu equipo: ningún dato se envía a un servidor.
+- Sin nube configurada, ningún dato sale de tu equipo.
 
 ---
 
@@ -73,18 +116,22 @@ Beach Club Laos/
 ├── manifest.webmanifest           # Datos de la app instalable (PWA)
 ├── sw.js                          # Service Worker: arranque sin internet
 ├── README.md
+├── supabase/
+│   └── schema.sql                 # Tablas y seguridad de la base en la nube
 └── assets/
     ├── css/
     │   └── app.css                # Tokens de diseño, estados, mapa, POS, impresión
     ├── pwa/                       # Iconos de la app (192, 512, maskable, iOS)
     └── js/
         ├── core/
+        │   ├── config.js          # Ajustes de la nube (URL y clave de Supabase)
+        │   ├── nube.js            # Capa de nube: sincronización, acceso y roles
         │   ├── db.js              # Persistencia: IndexedDB + fallback LocalStorage
         │   ├── seed.js            # Datos de demostración precargados
         │   ├── api.js             # CAPA DE SERVICIO (todo el CRUD vive aquí)
         │   ├── ui.js              # Formato de moneda/fechas, toasts, modales, tickets
         │   ├── reportes.js        # Generador del reporte PDF administrativo
-        │   └── app.js             # Router, tema, reloj, arranque
+        │   └── app.js             # Router, tema, reloj, arranque, pantalla de acceso
         └── modules/
             ├── dashboard.js       # KPIs y gráficas ejecutivas
             ├── playa.js           # Mapa interactivo y reservaciones
@@ -93,7 +140,7 @@ Beach Club Laos/
             ├── personal.js        # Turnos, propinas y comisiones
             ├── finanzas.js        # Caja, cortes, gastos y reportes
             ├── crm.js             # Clientes VIP y historial de visitas
-            └── configuracion.js   # Identidad del club, logo y descarga del PDF
+            └── configuracion.js   # Identidad del club, logo, nube y descarga del PDF
 ```
 
 ---
@@ -116,10 +163,11 @@ BC.API.configuracion.guardar({ nombre: 'Beach Club Laos' })
 BC.API.reportes.descargarPDF()
 ```
 
-**Migración a una base de datos real**: cuando quieras conectar PostgreSQL,
-Supabase o Firebase, sustituye las cuatro funciones internas `list`, `get`,
-`create`, `update`, `remove` y `saveAll` de `api.js` por llamadas `fetch` o al
-SDK correspondiente. Ningún módulo de interfaz necesita cambios.
+**La nube no obliga a tocar nada de esto**: `api.js` sigue igual. Lo que
+cambia es lo que hay debajo de `BC.DB`, y eso ya está resuelto con
+`nube.js` + `db.js` (ver *Opción D*). Si algún día quieres PostgreSQL,
+Firebase u otro proveedor, sólo se sustituyen las funciones internas de
+`nube.js`; ningún módulo de interfaz necesita cambios.
 
 ### Persistencia
 
@@ -128,6 +176,11 @@ si el navegador no lo permite (modo privado, permisos restringidos). El backend
 activo se muestra en el pie de la aplicación.
 
 Los datos se guardan bajo las claves `bc_erp_v1::<colección>`.
+
+Con la nube activada, la caché local sigue existiendo (para arrancar al
+instante y para trabajar sin señal) y `db.js` manda cada lectura y cada
+escritura a Supabase: la nube es la fuente de verdad y los cambios pendientes
+se suben solos en cuanto vuelve la conexión.
 
 ### Capas y colecciones de datos
 

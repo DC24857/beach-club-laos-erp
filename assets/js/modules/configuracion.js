@@ -205,6 +205,24 @@ BC.Modules = BC.Modules || {};
             '<button id="cfg-reset-demo" class="w-full px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold transition">Restaurar datos de demostración</button>' +
           '</div>' +
         '</div>' +
+      '</div>' +
+
+      /* --------------------- Nube y datos compartidos -------------------- */
+      '<div class="surface rounded-2xl p-5 mt-4">' +
+        '<div class="flex items-center gap-3 mb-4">' +
+          '<h2 class="font-semibold text-slate-800 dark:text-slate-100 text-[15px] mr-auto">Nube y datos compartidos</h2>' +
+          '<span id="cfg-nube-estado" class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300">—</span>' +
+        '</div>' +
+        '<p id="cfg-nube-desc" class="text-xs text-slate-500 dark:text-slate-400 mb-4">—</p>' +
+        '<div id="cfg-nube-info" class="text-[11px] text-slate-500 dark:text-slate-400 mb-4 hidden"></div>' +
+        '<div class="flex flex-wrap gap-2">' +
+          '<button id="cfg-nube-sync" class="px-4 py-2 rounded-xl bg-ocean-600 hover:bg-ocean-700 text-white text-sm font-bold transition">Sincronizar ahora</button>' +
+          '<button id="cfg-nube-subir" class="px-4 py-2 rounded-xl border border-sand-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 text-sm font-semibold hover:bg-sand-100 dark:hover:bg-slate-800 transition">Subir los datos de este equipo</button>' +
+          '<button id="cfg-nube-bajar" class="px-4 py-2 rounded-xl border border-sand-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 text-sm font-semibold hover:bg-sand-100 dark:hover:bg-slate-800 transition">Traer los datos de la nube</button>' +
+          '<button id="cfg-nube-salir" class="px-4 py-2 rounded-xl border border-sand-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 text-sm font-semibold hover:bg-sand-100 dark:hover:bg-slate-800 transition hidden">Cerrar sesión</button>' +
+          '<button id="cfg-nube-respaldo" class="px-4 py-2 rounded-xl border border-sand-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 text-sm font-semibold hover:bg-sand-100 dark:hover:bg-slate-800 transition">Descargar respaldo (JSON)</button>' +
+        '</div>' +
+        '<p id="cfg-nube-msj" class="text-[11px] text-slate-400 mt-3"></p>' +
       '</div>';
   }
 
@@ -247,7 +265,11 @@ BC.Modules = BC.Modules || {};
       if (pRfc) pRfc.textContent = c.rfc ? 'RFC ' + c.rfc : '—';
 
       var backend = document.getElementById('cfg-backend');
-      if (backend) backend.textContent = BC.DB.backend === 'indexeddb' ? 'IndexedDB' : 'LocalStorage';
+      if (backend) {
+        backend.textContent = (BC.NUBE && BC.NUBE.estado && BC.NUBE.estado.activo)
+          ? BC.NUBE.estadoTexto()
+          : (BC.DB.backend === 'indexeddb' ? 'IndexedDB (este equipo)' : 'LocalStorage (este equipo)');
+      }
       var iva = document.getElementById('cfg-iva-info');
       if (iva) iva.textContent = (c.ivaPct != null ? c.ivaPct : API.IVA_RATE * 100) + '%';
       var prop = document.getElementById('cfg-propina-info');
@@ -451,7 +473,121 @@ BC.Modules = BC.Modules || {};
       });
     };
 
+    /* ------------------------- Nube de datos ------------------------- */
+    function pintarNube() {
+      var badge = document.getElementById('cfg-nube-estado');
+      var desc = document.getElementById('cfg-nube-desc');
+      var info = document.getElementById('cfg-nube-info');
+      var btnSalir = document.getElementById('cfg-nube-salir');
+      var btnSync = document.getElementById('cfg-nube-sync');
+      var btnSubir = document.getElementById('cfg-nube-subir');
+      var btnBajar = document.getElementById('cfg-nube-bajar');
+      var activo = BC.NUBE && BC.NUBE.estado && BC.NUBE.estado.activo;
+
+      if (!activo) {
+        badge.textContent = 'Sin configurar';
+        badge.className = 'text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full ' +
+          'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+        desc.innerHTML = 'Hoy cada equipo guarda sus propios datos (en el navegador de ese celular o computadora). ' +
+          'Para que todos vean lo mismo hay que conectar una nube <strong>Supabase</strong>: abre ' +
+          '<code class="text-[11px] px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800">assets/js/core/config.js</code>, ' +
+          'pega tu Project URL y tu clave pública, y pon <code class="text-[11px] px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800">activo: true</code>. ' +
+          'Las instrucciones paso a paso están en el archivo <strong>supabase/schema.sql</strong>.';
+        [btnSync, btnSubir, btnBajar].forEach(function (b) { if (b) b.classList.add('hidden'); });
+        if (info) info.classList.add('hidden');
+        return;
+      }
+
+      var conectado = BC.NUBE.estado.conectado;
+      badge.textContent = conectado ? 'Conectado' : 'Sin conexión';
+      badge.className = 'text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full ' +
+        (conectado
+          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+          : 'bg-amber-500/15 text-amber-600 dark:text-amber-400');
+      desc.textContent = 'Los datos de este equipo se comparten en la nube: cualquier celular, tablet o computadora ' +
+        'con el link ve lo mismo.' + (BC.NUBE.estado.modo === 'auth'
+          ? ' Cada persona entra con su correo y contraseña.' : '');
+
+      var p = BC.NUBE.perfil();
+      if (info) {
+        info.classList.remove('hidden');
+        info.innerHTML =
+          (p ? '<p><strong>Sesión:</strong> ' + UI.escapeHtml(p.email || '') + ' · ' + UI.escapeHtml(p.rol || '') + '</p>' : '') +
+          '<p><strong>Última sincronización:</strong> ' +
+            (BC.NUBE.estado.ultimaSync ? UI.fechaHora(BC.NUBE.estado.ultimaSync) : '—') + '</p>' +
+          '<p><strong>Cambios pendientes de subir:</strong> ' + BC.NUBE.pendientes() + '</p>';
+      }
+      if (btnSalir) btnSalir.classList.toggle('hidden', BC.NUBE.estado.modo !== 'auth');
+    }
+
+    function mensajeNube(texto) {
+      var m = document.getElementById('cfg-nube-msj');
+      if (m) m.textContent = texto || '';
+    }
+
+    document.getElementById('cfg-nube-sync').onclick = function () {
+      mensajeNube('Sincronizando…');
+      BC.NUBE.sincronizar().then(function (r) {
+        if (!r.ok) { mensajeNube(r.error || r.motivo || 'No se pudo sincronizar'); return; }
+        mensajeNube('Listo: ' + r.subidas + ' colecciones subidas, ' + r.bajadas + ' descargadas.');
+        UI.toast('Datos sincronizados con la nube', 'success');
+        pintarNube();
+        BC.App.navigate();
+      });
+    };
+
+    document.getElementById('cfg-nube-subir').onclick = function () {
+      UI.confirmar('Se enviarán a la nube TODOS los datos de este equipo y quedarán como la versión buena para todos. ¿Continuar?', {
+        okText: 'Sí, subir'
+      }).then(function (ok) {
+        if (!ok) return;
+        mensajeNube('Subiendo…');
+        BC.NUBE.sincronizar({ forzarSubida: true }).then(function (r) {
+          if (!r.ok) { mensajeNube(r.error || r.motivo || 'No se pudo subir'); return; }
+          mensajeNube('Datos de este equipo enviados a la nube.');
+          UI.toast('Datos enviados a la nube', 'success');
+          pintarNube();
+        });
+      });
+    };
+
+    document.getElementById('cfg-nube-bajar').onclick = function () {
+      UI.confirmar('Se reemplazarán los datos de este equipo con los de la nube. ¿Continuar?', {
+        okText: 'Sí, traer'
+      }).then(function (ok) {
+        if (!ok) return;
+        mensajeNube('Descargando…');
+        BC.NUBE.sincronizar({ forzarDescarga: true }).then(function (r) {
+          if (!r.ok) { mensajeNube(r.error || r.motivo || 'No se pudo descargar'); return; }
+          mensajeNube('Datos de la nube descargados.');
+          UI.toast('Datos actualizados desde la nube', 'success');
+          pintarNube();
+          BC.App.navigate();
+        });
+      });
+    };
+
+    document.getElementById('cfg-nube-salir').onclick = function () {
+      BC.NUBE.cerrarSesion().then(function () { location.reload(); });
+    };
+
+    document.getElementById('cfg-nube-respaldo').onclick = function () {
+      BC.DB.dump().then(function (datos) {
+        var blob = new Blob([JSON.stringify({ club: 'Beach Club Laos', fecha: new Date().toISOString(), datos: datos }, null, 2)],
+          { type: 'application/json' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'beach-club-laos-respaldo-' + new Date().toISOString().slice(0, 10) + '.json';
+        document.body.appendChild(a); a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        UI.toast('Respaldo descargado', 'success');
+      });
+    };
+
     /* ------------------------------ Carga ----------------------------- */
+    pintarNube();
     API.configuracion.obtener().then(pintarPrevia).catch(function (err) {
       console.error(err);
       UI.toast('No se pudo cargar la configuración', 'error');

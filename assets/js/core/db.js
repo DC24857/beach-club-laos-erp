@@ -1,5 +1,5 @@
 /* ==========================================================================
-   db.js — Capa de persistencia (IndexedDB con fallback automático a LocalStorage)
+   db.js — Capa de persistencia
    --------------------------------------------------------------------------
    Exposes a single API so the rest of the app never talks to storage directly:
      DB.ready()      -> Promise<void>
@@ -9,7 +9,16 @@
      DB.put(name, obj)-> Promise<Object>
      DB.remove(name, id)-> Promise<void>
      DB.clear(name)  -> Promise<void>
-   Storage backend can be swapped by changing DB.backend at runtime.
+
+   Hay dos destinos posibles:
+     - 'local': IndexedDB con respaldo automático a LocalStorage (sin nube).
+     - 'nube' : Supabase. Cada lectura va a la nube y cada escritura se
+                guarda primero en la caché local del dispositivo y después se
+                sube; si no hay señal, la escritura queda en una cola y se
+                reintenta sola al volver la conexión.
+
+   La caché local siempre existe: sirve de respaldo sin internet y permite
+   que la app abra al instante.
    ========================================================================== */
 window.BC = window.BC || {};
 
@@ -73,9 +82,46 @@ window.BC = window.BC || {};
     return Promise.resolve(value);
   }
 
+  /* --------------------------- Caché local (base) -------------------------- */
+  function localAll(name) {
+    return DB.ready().then(function () {
+      return useLocalStorage ? lsGet(name) : idbGet(name);
+    });
+  }
+
+  function localSave(name, arr) {
+    return DB.ready().then(function () {
+      return useLocalStorage ? lsSet(name, arr) : idbSet(name, arr);
+    });
+  }
+
+  function localGet(name, id) {
+    return localAll(name).then(function (arr) {
+      for (var i = 0; i < arr.length; i++) if (arr[i].id === id) return arr[i];
+      return undefined;
+    });
+  }
+
+  function localPut(name, obj) {
+    return localAll(name).then(function (arr) {
+      var idx = -1;
+      for (var i = 0; i < arr.length; i++) if (arr[i].id === obj.id) { idx = i; break; }
+      if (idx >= 0) arr[idx] = obj; else arr.push(obj);
+      return localSave(name, arr).then(function () { return obj; });
+    });
+  }
+
+  function localRemove(name, id) {
+    return localAll(name).then(function (arr) {
+      var next = arr.filter(function (item) { return item.id !== id; });
+      return localSave(name, next);
+    });
+  }
+
   /* --------------------------------- API --------------------------------- */
   var DB = {
-    backend: 'indexeddb',
+    backend: 'indexeddb',   // 'indexeddb' | 'localstorage' (la caché local)
+    modo: 'local',           // 'local' | 'nube'
 
     ready: function () {
       if (DB._readyPromise) return DB._readyPromise;
@@ -92,38 +138,59 @@ window.BC = window.BC || {};
       return DB._readyPromise;
     },
 
+    /* La nube está disponible sólo si está activada y hay sesión (modo auth). */
+    _nubeOn: function () {
+      if (!BC.NUBE || !BC.NUBE.estado || !BC.NUBE.estado.activo) return false;
+      if (BC.NUBE.estado.modo === 'auth') return !!BC.NUBE.haySesion();
+      return true;
+    },
+
     all: function (name) {
-      return DB.ready().then(function () {
-        return useLocalStorage ? lsGet(name) : idbGet(name);
+      if (!DB._nubeOn()) return localAll(name);
+      // Si hay cambios sin subir de esta colección, se lee la copia local
+      // para no mostrar una versión vieja de la nube.
+      if (BC.NUBE.pendientes(name)) return localAll(name);
+      return BC.NUBE.todos(name).then(function (filas) {
+        return localSave(name, filas).then(function () { return filas; });
+      }).catch(function (err) {
+        if (err && err.red) {
+          console.warn('nube: sin conexión, se usa la copia local de ' + name);
+          return localAll(name);
+        }
+        throw err;
       });
     },
 
     save: function (name, arr) {
-      return DB.ready().then(function () {
-        return useLocalStorage ? lsSet(name, arr) : idbSet(name, arr);
-      });
+      if (!DB._nubeOn()) return localSave(name, arr);
+      return localSave(name, arr).then(function () {
+        return BC.NUBE.reemplazar(name, arr);
+      }).then(function () { return arr; });
     },
 
     get: function (name, id) {
-      return DB.all(name).then(function (arr) {
-        for (var i = 0; i < arr.length; i++) if (arr[i].id === id) return arr[i];
-        return undefined;
+      if (!DB._nubeOn()) return localGet(name, id);
+      if (BC.NUBE.pendientes(name)) return localGet(name, id);
+      return BC.NUBE.obtener(name, id).then(function (obj) {
+        if (!obj) return localRemove(name, id).then(function () { return undefined; });
+        return localPut(name, obj).then(function () { return obj; });
+      }).catch(function (err) {
+        if (err && err.red) return localGet(name, id);
+        throw err;
       });
     },
 
     put: function (name, obj) {
-      return DB.all(name).then(function (arr) {
-        var idx = -1;
-        for (var i = 0; i < arr.length; i++) if (arr[i].id === obj.id) { idx = i; break; }
-        if (idx >= 0) arr[idx] = obj; else arr.push(obj);
-        return DB.save(name, arr).then(function () { return obj; });
-      });
+      if (!DB._nubeOn()) return localPut(name, obj);
+      return localPut(name, obj).then(function () {
+        return BC.NUBE.guardar(name, obj);
+      }).then(function () { return obj; });
     },
 
     remove: function (name, id) {
-      return DB.all(name).then(function (arr) {
-        var next = arr.filter(function (item) { return item.id !== id; });
-        return DB.save(name, next);
+      if (!DB._nubeOn()) return localRemove(name, id);
+      return localRemove(name, id).then(function () {
+        return BC.NUBE.eliminar(name, id);
       });
     },
 
@@ -136,6 +203,15 @@ window.BC = window.BC || {};
       return Promise.all(BC.COLLECTIONS.map(function (c) {
         return DB.all(c).then(function (rows) { return { collection: c, rows: rows }; });
       }));
+    },
+
+    /* Acceso directo a la caché local (lo usa la capa de nube). */
+    _local: {
+      all: localAll,
+      save: localSave,
+      get: localGet,
+      put: localPut,
+      remove: localRemove
     }
   };
 

@@ -88,6 +88,34 @@ window.BC = window.BC || {};
   }
   BC.refreshCajaStatus = refreshCajaStatus;
 
+  /* --------------------------- Nube y almacenamiento ----------------------- */
+  /* Texto del pie de página: dice de dónde vienen los datos. */
+  function infoAlmacenamiento() {
+    var el = document.getElementById('backend-info');
+    if (!el) return;
+    if (BC.NUBE && BC.NUBE.estado && BC.NUBE.estado.activo) {
+      el.textContent = BC.NUBE.estadoTexto();
+    } else {
+      el.textContent = BC.DB.backend === 'indexeddb' ? 'IndexedDB local' : 'LocalStorage local';
+    }
+  }
+  BC.infoAlmacenamiento = infoAlmacenamiento;
+
+  /* Un mesero no necesita ver la caja ni la configuración del negocio. */
+  var ROLES_RUTOS = { mesero: ['configuracion', 'finanzas'] };
+  function aplicarRol(rol) {
+    var bloq = ROLES_RUTOS[rol] || [];
+    document.querySelectorAll('.nav-link').forEach(function (a) {
+      var id = a.getAttribute('data-nav');
+      a.classList.toggle('hidden', bloq.indexOf(id) >= 0);
+    });
+  }
+  BC.aplicarRol = aplicarRol;
+
+  function rolActual() {
+    return (BC.NUBE && BC.NUBE.estado && BC.NUBE.estado.activo) ? BC.NUBE.rol() : null;
+  }
+
   /* -------------------------------- Router -------------------------------- */
   var currentRoute = null;
   var nombreClub = 'Beach Club Laos';   // nombre comercial configurable
@@ -97,6 +125,13 @@ window.BC = window.BC || {};
     var id = hash.split('?')[0] || 'dashboard';
     var route = routeById(id);
     if (!route) { location.hash = '#/dashboard'; return; }
+
+    /* Un mesero no entra a módulos restringidos. */
+    var rol = rolActual();
+    if (rol && (ROLES_RUTOS[rol] || []).indexOf(route.id) >= 0) {
+      location.hash = '#/dashboard';
+      return;
+    }
 
     currentRoute = route.id;
 
@@ -140,7 +175,141 @@ window.BC = window.BC || {};
     });
   }
 
+  /* --------------------------- Pantalla de acceso ------------------------- */
+  /* Sólo aparece cuando la nube está en modo 'auth' (correo y contraseña). */
+  function pantallaLogin(mensaje) {
+    var view = document.getElementById('view');
+    view.innerHTML =
+      '<div class="max-w-md mx-auto mt-4">' +
+        '<div class="surface rounded-2xl p-6">' +
+          '<h2 class="font-display text-2xl font-bold text-slate-800 dark:text-slate-100 leading-tight mb-1">Beach Club Laos</h2>' +
+          '<p class="text-xs text-slate-500 dark:text-slate-400 mb-5">' +
+            'Los datos del club se guardan en la nube: los ves iguales desde el celular, la tablet y la computadora.' +
+          '</p>' +
+          (mensaje ? '<p class="text-xs font-semibold text-rose-600 dark:text-rose-400 mb-3">' + UI.escapeHtml(mensaje) + '</p>' : '') +
+          '<form id="lg-form" class="space-y-3">' +
+            '<div><label class="field-label" for="lg-email">Correo</label>' +
+              '<input id="lg-email" type="email" class="field" required autocomplete="username" placeholder="gerente@beachclublaos.mx"></div>' +
+            '<div><label class="field-label" for="lg-pass">Contraseña</label>' +
+              '<input id="lg-pass" type="password" class="field" required autocomplete="current-password" placeholder="••••••••"></div>' +
+            '<button type="submit" id="lg-entrar" class="w-full px-4 py-2.5 rounded-xl bg-ocean-600 hover:bg-ocean-700 text-white text-sm font-bold transition">Entrar</button>' +
+          '</form>' +
+          '<div class="mt-4 pt-4 border-t border-sand-200 dark:border-slate-700">' +
+            '<button id="lg-nueva" class="text-xs font-semibold text-ocean-600 dark:text-ocean-300 hover:underline">Crear una cuenta nueva</button>' +
+            '<p id="lg-msg" class="text-[11px] text-slate-500 dark:text-slate-400 mt-2 hidden"></p>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    var msg = document.getElementById('lg-msg');
+    function avisar(texto, error) {
+      if (!msg) return;
+      msg.textContent = texto;
+      msg.classList.remove('hidden');
+      msg.classList.toggle('text-rose-600', !!error);
+      msg.classList.toggle('dark:text-rose-400', !!error);
+      msg.classList.toggle('text-emerald-600', !error);
+      msg.classList.toggle('dark:text-emerald-400', !error);
+    }
+
+    document.getElementById('lg-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var email = document.getElementById('lg-email').value.trim();
+      var pass = document.getElementById('lg-pass').value;
+      var btn = document.getElementById('lg-entrar');
+      btn.disabled = true; btn.textContent = 'Entrando…';
+      BC.NUBE.iniciarSesion(email, pass).then(function () {
+        UI.toast('Sesión iniciada', 'success');
+        iniciarApp();
+      }).catch(function (err) {
+        btn.disabled = false; btn.textContent = 'Entrar';
+        avisar(err.message || 'No se pudo iniciar sesión', true);
+      });
+    });
+
+    document.getElementById('lg-nueva').addEventListener('click', function () {
+      var form = document.getElementById('lg-form');
+      form.innerHTML =
+        '<div><label class="field-label" for="lg-email">Correo</label>' +
+          '<input id="lg-email" type="email" class="field" required placeholder="tu@correo.com"></div>' +
+        '<div><label class="field-label" for="lg-pass">Contraseña (mínimo 6 caracteres)</label>' +
+          '<input id="lg-pass" type="password" class="field" required minlength="6" placeholder="••••••••"></div>' +
+        '<button type="submit" id="lg-crear" class="w-full px-4 py-2.5 rounded-xl bg-ocean-600 hover:bg-ocean-700 text-white text-sm font-bold transition">Crear cuenta</button>' +
+        '<button type="button" id="lg-volver" class="w-full mt-2 text-xs font-semibold text-slate-500 dark:text-slate-400">Ya tengo cuenta: entrar</button>';
+      form.addEventListener('submit', function (e2) {
+        e2.preventDefault();
+        var email = document.getElementById('lg-email').value.trim();
+        var pass = document.getElementById('lg-pass').value;
+        var btn = document.getElementById('lg-crear');
+        btn.disabled = true; btn.textContent = 'Creando…';
+        BC.NUBE.registrar(email, pass).then(function (r) {
+          btn.disabled = false; btn.textContent = 'Crear cuenta';
+          avisar(r.mensaje, false);
+        }).catch(function (err) {
+          btn.disabled = false; btn.textContent = 'Crear cuenta';
+          avisar(err.message || 'No se pudo crear la cuenta', true);
+        });
+      });
+      document.getElementById('lg-volver').addEventListener('click', function () {
+        pantallaLogin();
+      });
+    });
+  }
+
   /* ------------------------------- Arranque ------------------------------- */
+  function iniciarApp() {
+    BC.DB.ready()
+      .then(function () { return BC.seedIfEmpty(); })
+      .then(function () {
+        if (!BC.NUBE || !BC.NUBE.estado.activo) return null;
+        return BC.NUBE.iniciar().then(function (sesion) {
+          if (BC.NUBE.estado.modo === 'auth' && !sesion) return 'login';
+          return sesion;
+        });
+      })
+      .then(function (r) {
+        if (r === 'login') { pantallaLogin(); return 'login'; }
+        aplicarRol(rolActual());
+        infoAlmacenamiento();
+        // Marca configurable (nombre, lema y logo)
+        return BC.API.configuracion.obtener().then(function (cfg) {
+          /* Migración de identidad: actualiza sólo los valores que siguen
+             siendo los de la demostración anterior. Si el usuario ya los
+             editó, se respetan tal cual. */
+          var patch = {};
+          if (!cfg.nombre || cfg.nombre === 'Laos') patch.nombre = 'Beach Club Laos';
+          if (!cfg.nombreLegal || cfg.nombreLegal === 'Laos Beach Club') {
+            patch.nombreLegal = 'Beach Club Laos S.A. de C.V.';
+          }
+          if (!cfg.lema) patch.lema = 'Resort & Beach Club';
+          if (!cfg.rfc || cfg.rfc === 'LAOS250101ABC') patch.rfc = 'BCL250101ABC';
+          if (!cfg.email || cfg.email === 'contacto@laosbeachclub.mx') {
+            patch.email = 'contacto@beachclublaos.mx';
+          }
+          if (!cfg.direccion || cfg.direccion === 'Av. Costera Km 12.5, Zona Turística') {
+            patch.direccion = 'Av. Costera Km 12.5, Zona Turística, Laos';
+          }
+          if (Object.keys(patch).length) {
+            return BC.API.configuracion.guardar(patch).then(function (nuevo) { cfg = nuevo; });
+          }
+          return cfg;
+        }).then(function (cfg) {
+          nombreClub = cfg.nombre || 'Beach Club Laos';
+          if (BC.aplicarMarca) BC.aplicarMarca(cfg);
+        }).catch(function () {}).then(function () { return 'ok'; });
+      })
+      .then(function (r) {
+        if (r === 'login') return;   // la pantalla de acceso manda
+        navigate();
+      })
+      .catch(function (err) {
+        console.error(err);
+        document.getElementById('view').innerHTML =
+          '<div class="surface rounded-2xl p-8 text-center"><p class="text-rose-600 font-semibold">No se pudo inicializar el almacenamiento</p>' +
+          '<p class="text-xs text-slate-500 mt-1">' + UI.escapeHtml(err.message || err) + '</p></div>';
+      });
+  }
+
   function boot() {
     // Iconos de navegación
     document.querySelectorAll('.nav-link').forEach(function (a) {
@@ -199,47 +368,12 @@ window.BC = window.BC || {};
     });
 
     // Arranque de datos + primer render
-    BC.DB.ready()
-      .then(function () { return BC.seedIfEmpty(); })
-      .then(function () {
-        var info = document.getElementById('backend-info');
-        if (info) info.textContent = BC.DB.backend === 'indexeddb' ? 'IndexedDB local' : 'LocalStorage local';
-        // Marca configurable (nombre, lema y logo)
-        return BC.API.configuracion.obtener().then(function (cfg) {
-          /* Migración de identidad: actualiza sólo los valores que siguen
-             siendo los de la demostración anterior. Si el usuario ya los
-             editó, se respetan tal cual. */
-          var patch = {};
-          if (!cfg.nombre || cfg.nombre === 'Laos') patch.nombre = 'Beach Club Laos';
-          if (!cfg.nombreLegal || cfg.nombreLegal === 'Laos Beach Club') {
-            patch.nombreLegal = 'Beach Club Laos S.A. de C.V.';
-          }
-          if (!cfg.lema) patch.lema = 'Resort & Beach Club';
-          if (!cfg.rfc || cfg.rfc === 'LAOS250101ABC') patch.rfc = 'BCL250101ABC';
-          if (!cfg.email || cfg.email === 'contacto@laosbeachclub.mx') {
-            patch.email = 'contacto@beachclublaos.mx';
-          }
-          if (!cfg.direccion || cfg.direccion === 'Av. Costera Km 12.5, Zona Turística') {
-            patch.direccion = 'Av. Costera Km 12.5, Zona Turística, Laos';
-          }
-          if (Object.keys(patch).length) {
-            return BC.API.configuracion.guardar(patch).then(function (nuevo) { cfg = nuevo; });
-          }
-          return cfg;
-        }).then(function (cfg) {
-          nombreClub = cfg.nombre || 'Beach Club Laos';
-          if (BC.aplicarMarca) BC.aplicarMarca(cfg);
-        }).catch(function () {});
-      })
-      .then(function () {
-        navigate();
-      })
-      .catch(function (err) {
-        console.error(err);
-        document.getElementById('view').innerHTML =
-          '<div class="surface rounded-2xl p-8 text-center"><p class="text-rose-600 font-semibold">No se pudo inicializar el almacenamiento</p>' +
-          '<p class="text-xs text-slate-500 mt-1">' + UI.escapeHtml(err.message || err) + '</p></div>';
-      });
+    iniciarApp();
+
+    // El pie de página dice de dónde vienen los datos (nube o equipo).
+    setInterval(function () {
+      if (BC.NUBE && BC.NUBE.estado && BC.NUBE.estado.activo) infoAlmacenamiento();
+    }, 30000);
   }
 
   BC.App = { navigate: navigate, refreshCajaStatus: refreshCajaStatus, applyTheme: applyTheme };
