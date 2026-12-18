@@ -563,6 +563,7 @@ window.BC = window.BC || {};
     conectado: false,
     sesion: null,
     ultimoError: null,
+    sinPermisos: false,
     ultimaSync: null,
     sincronizando: false
   };
@@ -627,6 +628,39 @@ window.BC = window.BC || {};
     return extra ? Object.assign(h, extra) : h;
   }
 
+  /* Traduce los errores de Supabase a un mensaje que sí se puede resolver.
+     El caso más común: se ejecutó el SQL equivocado en la base (modo kiosco
+     en vez de modo con usuarios) y todas las escrituras rebotan con 403. */
+  function explicarError(res, texto) {
+    var j = null;
+    try { j = JSON.parse(texto); } catch (e) {}
+    var original = (j && (j.message || j.msg || j.error_description)) || texto || '';
+    var base = String(original).slice(0, 200);
+
+    if (res.status === 401) {
+      if (estado.modo === 'auth') return 'La sesión expiró o el correo/contraseña no coinciden';
+      return 'La llave pública (anon key) no es válida para esta nube';
+    }
+    if (res.status === 403 || res.status === 42501 || /row-level security/i.test(base)) {
+      if (estado.modo === 'auth') {
+        return 'La nube no permite este acceso: las reglas de seguridad están en modo kiosco. ' +
+          'Ejecuta supabase/schema.sql en el editor SQL de Supabase para usar el modo con usuarios.';
+      }
+      return 'La nube no permite este acceso: las reglas de seguridad están en modo con usuarios. ' +
+        'Ejecuta supabase/schema-anon.sql en el editor SQL de Supabase para usar el modo kiosco.';
+    }
+    if (res.status === 404) {
+      return 'La nube no encontró lo pedido. Revisa la dirección y la llave en Configuración → Nube y datos compartidos';
+    }
+    if (res.status === 401 && /apikey/i.test(base)) {
+      return 'La llave pública (anon key) no es válida para esta nube';
+    }
+    if (res.status === 502 || res.status === 503 || res.status === 504) {
+      return 'La nube está caída o tardó demasiado. Se guardó el cambio y se subirá al reconectar';
+    }
+    return 'La nube respondió ' + res.status + ': ' + base;
+  }
+
   function pedir(metodo, ruta, cuerpo, cabecerasExtra, reintentar) {
     return fetch(estado.url + ruta, {
       method: metodo,
@@ -641,7 +675,7 @@ window.BC = window.BC || {};
       }
       if (!res.ok) {
         return res.text().then(function (t) {
-          var e = new Error('La nube respondió ' + res.status + ': ' + (t || '').slice(0, 180));
+          var e = new Error(explicarError(res, t));
           e.status = res.status;
           throw e;
         });
@@ -662,6 +696,26 @@ window.BC = window.BC || {};
 
   function urlColeccion(c) {
     return '/rest/v1/bc_rows?collection=eq.' + encodeURIComponent(c);
+  }
+
+  /* Comprueba que las reglas de seguridad de la base dejan pasar al modo con
+     el que está configurada la app. Si el SQL ejecutado en Supabase no
+     corresponde (kiosco con usuarios, o usuarios con kiosco), todo rebota
+     con 403 y es muy difícil de entender sin esta comprobación. */
+  function verificarPermisos() {
+    if (!estado.activo) return Promise.resolve({ ok: true, mensaje: null });
+    return pedir('GET', '/rest/v1/bc_rows?collection=eq.settings&select=id&limit=1')
+      .then(function () {
+        estado.sinPermisos = false;
+        return { ok: true, mensaje: null };
+      })
+      .catch(function (err) {
+        if (err && err.red) return { ok: true, mensaje: null }; // sin red no es cosa de permisos
+        var esPermiso = !!(err && (err.status === 403 || err.status === 42501));
+        estado.sinPermisos = esPermiso;
+        estado.ultimoError = err.message;
+        return { ok: !esPermiso, mensaje: err.message };
+      });
   }
 
   /* ------------------------------ Operaciones ----------------------------- */
@@ -1011,9 +1065,11 @@ window.BC = window.BC || {};
     estadoTexto: function () {
       if (!estado.activo) return 'Solo este dispositivo';
       if (estado.modo === 'auth' && !estado.sesion) return 'Nube · sin sesión';
+      if (estado.sinPermisos) return 'Nube Supabase · sin permisos';
       var rol = BC.NUBE.rol();
       return 'Nube Supabase · ' + (estado.conectado ? 'conectado' : 'sin conexión') + (rol ? ' · ' + rol : '');
-    }
+    },
+    verificarPermisos: verificarPermisos
   };
 })(window.BC);
 
