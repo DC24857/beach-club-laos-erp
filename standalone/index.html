@@ -7290,9 +7290,12 @@ window.BC = window.BC || {};
 
     document.getElementById('lg-form').addEventListener('submit', function (e) {
       e.preventDefault();
+      /* Este manejador sigue vivo cuando el formulario cambia al de "crear
+         cuenta"; si no hay botón de entrada, no es un inicio de sesión. */
+      var btn = document.getElementById('lg-entrar');
+      if (!btn) return;
       var email = document.getElementById('lg-email').value.trim();
       var pass = document.getElementById('lg-pass').value;
-      var btn = document.getElementById('lg-entrar');
       btn.disabled = true; btn.textContent = 'Entrando…';
       BC.NUBE.iniciarSesion(email, pass).then(function () {
         UI.toast('Sesión iniciada', 'success');
@@ -7317,6 +7320,7 @@ window.BC = window.BC || {};
         var email = document.getElementById('lg-email').value.trim();
         var pass = document.getElementById('lg-pass').value;
         var btn = document.getElementById('lg-crear');
+        if (!btn) return;
         btn.disabled = true; btn.textContent = 'Creando…';
         BC.NUBE.registrar(email, pass).then(function (r) {
           btn.disabled = false; btn.textContent = 'Crear cuenta';
