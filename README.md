@@ -50,6 +50,22 @@ y puede añadirse a la pantalla de inicio como si fuera una app nativa.
 - **Atajos directos**: desde el menú de la app instalada puedes ir directo al
   *Punto de Venta* o al *Mapa de Mesas*.
 
+### Opción C2 · Una sola página (un solo archivo)
+
+Si lo que necesitas es **un único archivo** que puedas mandar por WhatsApp,
+correo o USB, y que abra con doble clic sin instalar nada:
+
+- **En el sitio publicado**: <https://dc24857.github.io/beach-club-laos-erp/standalone/>
+  es la app completa (módulos, estilos y scripts) en un solo `.html`.
+- **En tu computadora**: el archivo es `standalone/index.html`. Ábrelo con doble
+  clic y funciona; también puedes copiarlo a una USB y usarlo en el celular.
+- **Regenerarlo** después de cambiar el código: `python3 build.py`.
+
+Este archivo lleva todo dentro, así que es el modo más fácil de respaldar la
+app o de llevarla a un lugar sin internet. Lo que **no** trae es el modo
+instalable (PWA): para eso, o para que varios dispositivos compartan datos,
+usa las opciones C y D.
+
 Por omisión los datos se guardan **en el equipo donde se usan** (IndexedDB o
 LocalStorage): cada celular y cada computadora tiene su propia base de datos.
 Para que **todos los dispositivos vean lo mismo** hay que conectar una nube
@@ -116,8 +132,11 @@ Beach Club Laos/
 ├── manifest.webmanifest           # Datos de la app instalable (PWA)
 ├── sw.js                          # Service Worker: arranque sin internet
 ├── README.md
+├── build.py                       # Genera la copia de un solo archivo (standalone/)
 ├── supabase/
 │   └── schema.sql                 # Tablas y seguridad de la base en la nube
+├── standalone/
+│   └── index.html                 # La app completa en un solo archivo
 └── assets/
     ├── css/
     │   └── app.css                # Tokens de diseño, estados, mapa, POS, impresión
