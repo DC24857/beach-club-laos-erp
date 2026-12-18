@@ -36,8 +36,10 @@ El proyecto es una **PWA instalable**: se abre desde un enlace web en
 cualquier navegador (Chrome, Edge, Safari, Firefox), en celular o computadora,
 y puede añadirse a la pantalla de inicio como si fuera una app nativa.
 
-- **Desde el enlace publicado**: abre la URL del proyecto en el navegador del
-  celular o la computadora.
+- **Desde el enlace publicado**: abre
+  <https://dc24857.github.io/beach-club-laos-erp/> en el navegador del celular
+  o la computadora. Ese enlace está servido por GitHub Pages (HTTPS), que es
+  lo que permite instalar la app y usarla sin internet.
 - **Instalarlo en el celular**: en el menú del navegador elige
   *Añadir a la pantalla de inicio* / *Instalar aplicación*. Se abre a pantalla
   completa, con su icono, y **funciona aunque el club se quede sin internet**
