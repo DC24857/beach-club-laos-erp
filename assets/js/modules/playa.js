@@ -4,6 +4,7 @@
    - Vista por zonas (mesas, camastros, palapa) con código de colores por estado
    - Click en espacio: check-in, asignar cliente, consumo mínimo, abrir cuenta
    - Gestión de reservas futuras (fecha, hora, personas, anticipo)
+   - Zonas editables (nombre, descripción, color, orden)
    ========================================================================== */
 window.BC = window.BC || {};
 BC.Modules = BC.Modules || {};
@@ -19,6 +20,15 @@ BC.Modules = BC.Modules || {};
     { id: 'reservado',     label: 'Reservado' },
     { id: 'mantenimiento', label: 'Mantenimiento' }
   ];
+
+  /* Colores predefinidos para zonas */
+  var ZONA_COLORES = [
+    '#c89b4a', '#2789b0', '#22a06b', '#e0474c', '#7c5cbf',
+    '#f97316', '#06b6d4', '#84cc16', '#ec4899', '#6366f1'
+  ];
+
+  /* Iconos predefinidos para zonas */
+  var ZONA_ICONOS = ['palm', 'wave', 'palapa', 'building', 'umbrella', 'sun', 'mountain', 'anchor', 'sparkles', 'crown'];
 
   /* Estado local de filtros */
   var filtros = { zona: 'todas', estado: 'todas', busqueda: '' };
@@ -43,6 +53,10 @@ BC.Modules = BC.Modules || {};
               '<select id="filtro-zona" class="field w-auto min-w-[170px]">' +
                 '<option value="todas">Todas las zonas</option>' +
               '</select>' +
+              '<button id="btn-gestionar-zonas" class="px-3 py-1.5 rounded-lg bg-sand-100 dark:bg-slate-800 hover:bg-ocean-50 dark:hover:bg-ocean-900/30 text-slate-700 dark:text-slate-200 text-[11px] font-semibold transition flex items-center gap-1.5">' +
+                '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>' +
+                'Gestionar zonas' +
+              '</button>' +
               '<div class="flex flex-wrap gap-1.5" id="legend-estados">' + legend + '</div>' +
             '</div>' +
           '</div>' +
@@ -572,7 +586,135 @@ BC.Modules = BC.Modules || {};
     var btnNueva = document.getElementById('btn-nueva-reserva');
     if (btnNueva) btnNueva.addEventListener('click', function () { dialogoReserva(null); });
 
+    /* ------------------------ Gestión de zonas ------------------------ */
+    var btnGestionarZonas = document.getElementById('btn-gestionar-zonas');
+    if (btnGestionarZonas) btnGestionarZonas.addEventListener('click', dialogoGestionarZonas);
+
     refrescar();
+  }
+
+  /* ======================== Diálogo: Gestionar Zonas ======================= */
+  function dialogoGestionarZonas() {
+    API.playa.listarZonas().then(function (zonas) {
+      var filas = zonas.map(function (z) {
+        var opcionesColor = ZONA_COLORES.map(function (c) {
+          return '<option value="' + c + '"' + (c === z.color ? ' selected' : '') + ' style="background:' + c + ';color:' + (c === '#c89b4a' || c === '#2789b0' ? '#fff' : '#000') + '">' + c + '</option>';
+        }).join('');
+        var opcionesIcono = ZONA_ICONOS.map(function (i) {
+          return '<option value="' + i + '"' + (i === z.icono ? ' selected' : '') + '>' + i + '</option>';
+        }).join('');
+        return '<div class="p-3 rounded-xl bg-sand-50 dark:bg-slate-800/50 border border-sand-200/50 dark:border-slate-700/50" data-zid="' + z.id + '">' +
+          '<div class="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">' +
+            '<div><label class="field-label">Nombre</label><input type="text" name="nombre" value="' + UI.escapeHtml(z.nombre) + '" class="field" required></div>' +
+            '<div><label class="field-label">Descripción</label><input type="text" name="descripcion" value="' + UI.escapeHtml(z.descripcion || '') + '" class="field"></div>' +
+            '<div><label class="field-label">Color</label><select name="color" class="field">' + opcionesColor + '</select></div>' +
+            '<div><label class="field-label">Icono</label><select name="icono" class="field">' + opcionesIcono + '</select></div>' +
+            '<div><label class="field-label">Orden</label><input type="number" name="orden" value="' + (z.orden || 0) + '" class="field" min="0" step="1"></div>' +
+          '</div>' +
+          '<div class="flex justify-end gap-2 mt-3 pt-3 border-t border-sand-200/50 dark:border-slate-700/50">' +
+            '<button data-eliminar class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/30 text-rose-600 text-sm font-semibold transition">Eliminar zona</button>' +
+            '<button data-guardar class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition">Guardar</button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+
+      var modalHtml =
+        '<div class="space-y-4 max-h-[70vh] overflow-y-auto">' +
+          '<p class="text-sm text-slate-600 dark:text-slate-300">Edita el nombre, descripción, color, icono y orden de cada zona. Los cambios se aplican al instante.</p>' +
+          '<div id="zonas-lista" class="space-y-3">' + filas + '</div>' +
+          '<div class="pt-2 border-t border-sand-200 dark:border-slate-700">' +
+            '<button id="btn-nueva-zona" class="w-full px-4 py-2 rounded-lg bg-ocean-600 hover:bg-ocean-700 text-white text-sm font-semibold transition flex items-center justify-center gap-2">' +
+              '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>' +
+              'Añadir zona' +
+            '</button>' +
+          '</div>' +
+        '</div>';
+
+      var close = UI.modal({
+        title: 'Gestionar zonas',
+        body: modalHtml,
+        footer: '<button data-cerrar class="px-4 py-2 rounded-lg bg-sand-100 dark:bg-slate-800 hover:bg-sand-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold transition">Cerrar</button>',
+        onMount: function (mroot, closeFn) {
+          mroot.querySelector('[data-cerrar]').onclick = closeFn;
+
+          // Guardar cambios de zona existente
+          mroot.querySelectorAll('[data-guardar]').forEach(function (btn) {
+            btn.onclick = function () {
+              var contenedor = btn.closest('[data-zid]');
+              var zid = contenedor.getAttribute('data-zid');
+              var data = {
+                nombre: contenedor.querySelector('[name=nombre]').value.trim(),
+                descripcion: contenedor.querySelector('[name=descripcion]').value.trim(),
+                color: contenedor.querySelector('[name=color]').value,
+                icono: contenedor.querySelector('[name=icono]').value,
+                orden: parseInt(contenedor.querySelector('[name=orden]').value, 10) || 0
+              };
+              if (!data.nombre) { UI.toast('El nombre es obligatorio', 'error'); return; }
+              API.playa.actualizarZona(zid, data)
+                .then(function () { UI.toast('Zona actualizada', 'success'); closeFn(); refrescar(); emitChange(); })
+                .catch(function (e) { UI.toast(e.message, 'error'); });
+            };
+          });
+
+          // Eliminar zona
+          mroot.querySelectorAll('[data-eliminar]').forEach(function (btn) {
+            btn.onclick = function () {
+              var contenedor = btn.closest('[data-zid]');
+              var zid = contenedor.getAttribute('data-zid');
+              var zNombre = contenedor.querySelector('[name=nombre]').value;
+              UI.confirm('¿Eliminar la zona "' + zNombre + '" y TODAS sus mesas, reservas y comandas abiertas?', { danger: true, okText: 'Eliminar todo' })
+                .then(function (ok) {
+                  if (!ok) return;
+                  API.playa.eliminarZona(zid)
+                    .then(function () { UI.toast('Zona eliminada', 'success'); closeFn(); refrescar(); emitChange(); })
+                    .catch(function (e) { UI.toast(e.message, 'error'); });
+                });
+            };
+          });
+
+          // Nueva zona
+          mroot.querySelector('#btn-nueva-zona').onclick = function () {
+            var nuevaId = 'z_new_' + Date.now().toString(36);
+            var html =
+              '<div class="p-3 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/50 dark:border-emerald-800/50 animate-bc-scale-in" data-zid="' + nuevaId + '">' +
+                '<div class="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">' +
+                  '<div><label class="field-label">Nombre</label><input type="text" name="nombre" placeholder="Ej: Zona 1" class="field" required></div>' +
+                  '<div><label class="field-label">Descripción</label><input type="text" name="descripcion" placeholder="Ej: Mesas principales" class="field"></div>' +
+                  '<div><label class="field-label">Color</label><select name="color" class="field">' +
+                    ZONA_COLORES.map(function (c) { return '<option value="' + c + '">' + c + '</option>'; }).join('') +
+                  '</select></div>' +
+                  '<div><label class="field-label">Icono</label><select name="icono" class="field">' +
+                    ZONA_ICONOS.map(function (i) { return '<option value="' + i + '">' + i + '</option>'; }).join('') +
+                  '</select></div>' +
+                  '<div><label class="field-label">Orden</label><input type="number" name="orden" value="0" class="field" min="0" step="1"></div>' +
+                '</div>' +
+                '<div class="flex justify-end gap-2 mt-3 pt-3 border-t border-emerald-200/50 dark:border-emerald-800/50">' +
+                  '<button data-cancelar class="px-3 py-1.5 rounded-lg bg-sand-100 dark:bg-slate-800 hover:bg-sand-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold transition">Cancelar</button>' +
+                  '<button data-crear class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition">Crear zona</button>' +
+                '</div>' +
+              '</div>';
+            var lista = mroot.querySelector('#zonas-lista');
+            lista.insertAdjacentHTML('afterbegin', html);
+
+            var nuevoCont = lista.querySelector('[data-zid="' + nuevaId + '"]');
+            nuevoCont.querySelector('[data-cancelar]').onclick = function () { nuevoCont.remove(); };
+            nuevoCont.querySelector('[data-crear]').onclick = function () {
+              var data = {
+                nombre: nuevoCont.querySelector('[name=nombre]').value.trim(),
+                descripcion: nuevoCont.querySelector('[name=descripcion]').value.trim(),
+                color: nuevoCont.querySelector('[name=color]').value,
+                icono: nuevoCont.querySelector('[name=icono]').value,
+                orden: parseInt(nuevoCont.querySelector('[name=orden]').value, 10) || 0
+              };
+              if (!data.nombre) { UI.toast('El nombre es obligatorio', 'error'); return; }
+              API.playa.crearZona(data)
+                .then(function () { UI.toast('Zona creada', 'success'); closeFn(); refrescar(); emitChange(); })
+                .catch(function (e) { UI.toast(e.message, 'error'); });
+            };
+          };
+        }
+      });
+    });
   }
 
   BC.Modules.playa = { render: render, mount: mount };
