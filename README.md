@@ -1,4 +1,17 @@
-# Beach Club Laos · ERP
+<div align="center">
+
+# 🏖️ Beach Club Laos · ERP
+
+Sistema web integral para la administración total de un club de playa — PWA offline-first con POS, mesas, inventarios y CRM.
+
+![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=flat&logo=html5&logoColor=white) ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat&logo=javascript&logoColor=black) ![PWA](https://img.shields.io/badge/PWA-5A0FC8?style=flat&logo=pwa&logoColor=white) ![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=flat&logo=supabase&logoColor=white)
+
+[![Part of DC's portfolio](https://img.shields.io/badge/Portfolio-DC24857-181717?style=flat&logo=github)](https://github.com/DC24857)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=flat&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/david-c-273b7458/)
+
+</div>
+
+---
 
 Sistema web integral para la administración total de un club de playa: mapa de
 mesas y reservaciones, punto de venta, control de inventarios, gestión de
@@ -330,3 +343,11 @@ Para restaurar los datos originales en cualquier momento:
 - **PWA**: `manifest.webmanifest` + `sw.js` (service worker) para instalarla
   y para que arranque sin internet. Sólo se activa cuando la página se sirve
   por `http(s)`; abierta desde `file://` el resto de la app funciona igual.
+
+---
+
+<div align="center">
+
+<sub>Parte de mi portafolio · [Ver más proyectos](https://github.com/DC24857) · [LinkedIn](https://www.linkedin.com/in/david-c-273b7458/)</sub>
+
+</div>
