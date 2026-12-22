@@ -21,6 +21,15 @@ personal, finanzas y caja, CRM de clientes VIP y reportes administrativos en PDF
 datos, ni instalación, ni configuración. Los datos de demostración se precargan
 automáticamente en el navegador.
 
+> 💼 **¿Tienes un club, restaurante o negocio de hospitalidad y quieres un
+> sistema como este a tu medida?** Implemento y personalizo este ERP (POS,
+> mesas, inventario, personal, finanzas y CRM) con instalación, capacitación y
+> soporte. Licencia self-hosted desde **$1,500 MXN** · con nube y soporte desde
+> **$3,500 MXN + $350 MXN/mes**.
+> [Ver planes](https://dc24857.github.io/beach-club-erp-landing/) ·
+> [Demo en vivo](https://dc24857.github.io/beach-club-laos-erp/standalone/) ·
+> 📧 chadviper0@gmail.com
+
 ---
 
 ## Cómo ejecutarlo
